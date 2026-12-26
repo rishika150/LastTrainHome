@@ -1,16 +1,31 @@
 # Progress
 
-**Current state:** Stage 2A is complete. Stage 2B has not started.
+**Current state:** Stage 2B is complete. Stage 2C has not started.
 
 | Stage | Status |
 |---|---|
 | 0 · Data and example | Complete, 27 December 2026 |
 | 1 · First working route | Complete, 27 December 2026 |
 | 2A · Calendars and service days | Complete, 27 December 2026 |
-| 2B · Time-expanded graph and Dijkstra | Not started |
+| 2B · Time-expanded graph and Dijkstra | Complete, 27 December 2026 |
 | 2C · Transfers and journey reconstruction | Not started |
 | 2D · Import validation and immutable snapshots | Not started |
 | 3 to 7 | Not started |
+
+## Stage 2B evidence
+
+`GraphRouter` finds the earliest arrival at, and latest departure from, every station within a limit on changes. [routing.md](routing.md) describes the graph and why it keeps one number per event. The meeting planner still uses direct trains, because changes take no time in the graph yet.
+
+118 tests ran and passed. They include 300 random networks compared with a search that tries every journey, for limits of 0 to 3 changes in both directions.
+
+One-off checks, not kept in the project:
+
+- On 2,000 further random networks, all 27,725 results named a train that really achieves the reported time and number of boardings.
+- On 400 larger networks with calendars and overnight trains, all 3,200 searches matched a separate round-based algorithm that reads the feed files directly. Keeping every number of boardings as its own state gave the same fewest boardings for every event.
+- The tests failed for each of eleven deliberate faults, such as counting a boarding when staying on a train.
+- A synthetic network with 207,360 vertices and 409,930 edges took about 35 ms to build and 23 ms to search on the machine below. This was an informal check of scale, not a benchmark.
+
+Current limits: changes take no time, and the router returns times and trains but not whole routes. Both come in Stage 2C.
 
 ## Stage 2A evidence
 
@@ -20,7 +35,7 @@ Every search now takes a travel date. The timetable reads `calendar.txt`, `calen
 cd backend && ./mvnw test
 ```
 
-103 tests ran and passed, including the unchanged Park and Lake results for 15 January 2027.
+103 tests ran and passed at the end of the stage, including the unchanged Park and Lake results for 15 January 2027.
 
 A search with no meeting reports one of three reasons: the date is not covered, no service runs that day, or trains run but no meeting is possible. It also says whether the timetable covers everyone's whole time window. Without that, an evening on the last covered date could wrongly appear to have no way home the next morning.
 
@@ -32,7 +47,7 @@ One-off checks, not kept in the project:
 
 Current limits:
 
-- Journeys use one train. Changing trains comes in Stages 2B and 2C.
+- Planned meetings use one train each way. Changing trains reaches the planner in Stage 2C.
 - Near the edge of the timetable's dates, trains from an uncovered day are unknown. Those results are marked incomplete and may miss an option.
 - A date counts as covered when any one service covers it, even if another service in the feed has expired.
 - Feeds with frequencies, transfer rules, platforms or boarding restrictions are rejected. `feed_info.txt` dates are not compared with the calendar.
@@ -106,4 +121,4 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 
 ## Next action
 
-Stage 2B: a time-expanded graph searched with Dijkstra's algorithm, forward from each person's start and backward from their deadline.
+Stage 2C: interchange times, change limits per person, boarding restrictions and route reconstruction, then connect the planner to the graph.
