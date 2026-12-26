@@ -1,0 +1,2 @@
+feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version
+Last Train Home synthetic fixture,https://example.com/last-train-home,en,20270101,20271231,park-lake-8-trips

@@ -1,0 +1,9 @@
+route_id,agency_id,route_short_name,route_long_name,route_type
+WEST_PARK,SIM,WP,West to Park,1
+WEST_LAKE,SIM,WL,West to Lake,1
+EAST_PARK,SIM,EP,East to Park,1
+EAST_LAKE,SIM,EL,East to Lake,1
+PARK_NORTH,SIM,PN,Park to North,1
+LAKE_NORTH,SIM,LN,Lake to North,1
+PARK_SOUTH,SIM,PS,Park to South,1
+LAKE_SOUTH,SIM,LS,Lake to South,1

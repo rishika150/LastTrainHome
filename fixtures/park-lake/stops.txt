@@ -1,0 +1,7 @@
+stop_id,stop_name,stop_lat,stop_lon
+EAST,East,10.00,-29.98
+LAKE,Lake,9.99,-30.00
+NORTH,North,10.02,-30.00
+PARK,Park,10.00,-30.00
+SOUTH,South,9.98,-30.00
+WEST,West,10.00,-30.02

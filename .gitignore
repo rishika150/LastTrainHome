@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+.env
+
+# Build output
+target/
+node_modules/
+dist/
+
+# Downloaded transit archives may not be redistributable
+/data/

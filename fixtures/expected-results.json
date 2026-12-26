@@ -1,0 +1,88 @@
+{
+  "note": "Derived from the timetable without running any code; see docs/park-lake-dry-run.md. Durations are whole minutes.",
+  "date": "2027-01-15",
+  "maxChanges": 0,
+  "people": {
+    "A": {"origin": "WEST", "home": "NORTH", "availableFrom": "18:00:00", "homeBy": "20:45:00"},
+    "B": {"origin": "EAST", "home": "SOUTH", "availableFrom": "18:10:00", "homeBy": "21:00:00"}
+  },
+  "scenarios": [
+    {
+      "id": "1-both-stations-qualify",
+      "timetable": "park-lake",
+      "minimumMinutes": 75,
+      "expected": {
+        "outcome": "FEASIBLE",
+        "ranking": [
+          {
+            "station": "PARK", "start": "18:30:00", "end": "20:00:00", "minutes": 90,
+            "startSetBy": ["B"], "endSetBy": ["A"],
+            "reservedMinutes": {"A": 65, "B": 65},
+            "trips": {"A": ["WEST_PARK_1805", "PARK_NORTH_2000"], "B": ["EAST_PARK_1815", "PARK_SOUTH_2015"]}
+          },
+          {
+            "station": "LAKE", "start": "18:40:00", "end": "19:55:00", "minutes": 75,
+            "startSetBy": ["B"], "endSetBy": ["A"],
+            "reservedMinutes": {"A": 75, "B": 80},
+            "trips": {"A": ["WEST_LAKE_1810", "LAKE_NORTH_1955"], "B": ["EAST_LAKE_1820", "LAKE_SOUTH_2010"]}
+          }
+        ]
+      }
+    },
+    {
+      "id": "2a-only-park-qualifies",
+      "timetable": "park-lake",
+      "minimumMinutes": 90,
+      "expected": {
+        "outcome": "FEASIBLE",
+        "ranking": [
+          {
+            "station": "PARK", "start": "18:30:00", "end": "20:00:00", "minutes": 90,
+            "startSetBy": ["B"], "endSetBy": ["A"],
+            "reservedMinutes": {"A": 65, "B": 65},
+            "trips": {"A": ["WEST_PARK_1805", "PARK_NORTH_2000"], "B": ["EAST_PARK_1815", "PARK_SOUTH_2015"]}
+          }
+        ]
+      }
+    },
+    {
+      "id": "2b-five-minutes-short",
+      "timetable": "park-lake",
+      "minimumMinutes": 95,
+      "expected": {
+        "outcome": "TOO_SHORT",
+        "bestStation": "PARK", "bestMinutes": 90, "shortfallMinutes": 5,
+        "relaxations": []
+      }
+    },
+    {
+      "id": "3-ninth-trip-relaxation",
+      "timetable": "park-lake-ninth-trip",
+      "minimumMinutes": 95,
+      "expected": {
+        "outcome": "TOO_SHORT",
+        "bestStation": "PARK", "bestMinutes": 90, "shortfallMinutes": 5,
+        "relaxations": [
+          {"person": "A", "change": "homeBy", "byMinutes": 5, "station": "PARK", "minutes": 100}
+        ]
+      }
+    },
+    {
+      "id": "4-b-available-at-1816",
+      "timetable": "park-lake",
+      "minimumMinutes": 75,
+      "overrides": {"B": {"availableFrom": "18:16:00"}},
+      "expected": {
+        "outcome": "FEASIBLE",
+        "ranking": [
+          {
+            "station": "LAKE", "start": "18:40:00", "end": "19:55:00", "minutes": 75,
+            "startSetBy": ["B"], "endSetBy": ["A"],
+            "reservedMinutes": {"A": 75, "B": 74},
+            "trips": {"A": ["WEST_LAKE_1810", "LAKE_NORTH_1955"], "B": ["EAST_LAKE_1820", "LAKE_SOUTH_2010"]}
+          }
+        ]
+      }
+    }
+  ]
+}
