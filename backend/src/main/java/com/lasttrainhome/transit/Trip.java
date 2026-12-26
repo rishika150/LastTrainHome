@@ -2,8 +2,8 @@ package com.lasttrainhome.transit;
 
 import java.util.List;
 
-/** One train run, with its stops in travel order. */
-public record Trip(String id, List<StopTime> stopTimes) {
+/** A scheduled train, which runs on every date of its service. Its stops are in travel order. */
+public record Trip(String id, String serviceId, List<StopTime> stopTimes) {
 
     public Trip {
         stopTimes = List.copyOf(stopTimes);

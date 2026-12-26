@@ -7,13 +7,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lasttrainhome.planning.Itinerary;
 import com.lasttrainhome.planning.Meeting;
 import com.lasttrainhome.planning.MeetingPlanner;
+import com.lasttrainhome.planning.MeetingResult;
+import com.lasttrainhome.planning.MeetingResult.Outcome;
 import com.lasttrainhome.planning.Participant;
-import com.lasttrainhome.routing.DirectRouter;
 import com.lasttrainhome.routing.Ride;
 import com.lasttrainhome.transit.GtfsReader;
 import com.lasttrainhome.transit.ServiceTime;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -41,21 +43,24 @@ class ParkLakeAcceptanceTest {
         List<Participant> people = participants(scenario);
         int minimumSeconds = scenario.get("minimumMinutes").asInt() * 60;
 
-        List<Meeting> meetings = planner.findMeetings(people, minimumSeconds);
+        LocalDate date = LocalDate.parse(expectedResults().get("date").asText());
+
+        MeetingResult result = planner.findMeetings(date, people, minimumSeconds);
+        List<Meeting> meetings = result.meetings();
         print(id, meetings);
 
         if (expected.get("outcome").asText().equals("FEASIBLE")) {
             assertRanking(expected.get("ranking"), meetings);
             return;
         }
-        assertEquals(List.of(), meetings);
-        Meeting longest = planner.findMeetings(people, 1).getFirst();
+        assertEquals(new MeetingResult(Outcome.NO_MEETING, List.of(), true), result);
+        Meeting longest = planner.findMeetings(date, people, 1).meetings().getFirst();
         assertEquals(expected.get("bestStation").asText(), longest.station().id());
         assertEquals(expected.get("bestMinutes").asInt() * 60, longest.durationSeconds());
 
         // The engine does not search for helpful changes yet, so apply the listed ones and check the outcome.
         for (JsonNode relaxation : expected.get("relaxations")) {
-            List<Meeting> relaxed = planner.findMeetings(relax(people, relaxation), minimumSeconds);
+            List<Meeting> relaxed = planner.findMeetings(date, relax(people, relaxation), minimumSeconds).meetings();
             print(id + ", after the change", relaxed);
             assertEquals(relaxation.get("station").asText(), relaxed.getFirst().station().id());
             assertEquals(relaxation.get("minutes").asInt() * 60, relaxed.getFirst().durationSeconds());
@@ -108,7 +113,7 @@ class ParkLakeAcceptanceTest {
 
     private static MeetingPlanner planner(JsonNode scenario) throws IOException {
         Path zipFile = FIXTURES.resolve(scenario.get("timetable").asText() + ".zip");
-        return new MeetingPlanner(new DirectRouter(new GtfsReader().read(zipFile)));
+        return new MeetingPlanner(new GtfsReader().read(zipFile));
     }
 
     private static JsonNode scenario(String id) throws IOException {

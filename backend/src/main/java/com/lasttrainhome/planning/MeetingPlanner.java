@@ -1,8 +1,11 @@
 package com.lasttrainhome.planning;
 
+import com.lasttrainhome.planning.MeetingResult.Outcome;
 import com.lasttrainhome.routing.DirectRouter;
 import com.lasttrainhome.routing.Journey;
 import com.lasttrainhome.transit.Station;
+import com.lasttrainhome.transit.Timetable;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -16,17 +19,21 @@ public final class MeetingPlanner {
             Comparator.comparingInt(Meeting::durationSeconds).reversed()
                     .thenComparing(meeting -> meeting.station().id());
 
-    private final DirectRouter router;
+    private final Timetable timetable;
 
-    public MeetingPlanner(DirectRouter router) {
-        this.router = router;
+    public MeetingPlanner(Timetable timetable) {
+        this.timetable = timetable;
     }
 
-    /** Returns every station that meets the minimum, longest meeting first, or an empty list. */
-    public List<Meeting> findMeetings(List<Participant> participants, int minimumSeconds) {
+    /** Finds every station that meets the minimum on the travel date, longest meeting first. */
+    public MeetingResult findMeetings(LocalDate travelDate, List<Participant> participants, int minimumSeconds) {
         if (participants.isEmpty() || minimumSeconds <= 0) {
             throw new IllegalArgumentException("A meeting needs participants and a positive minimum duration");
         }
+        if (!timetable.covers(travelDate)) {
+            return new MeetingResult(Outcome.DATE_NOT_COVERED, List.of(), false);
+        }
+        DirectRouter router = new DirectRouter(timetable, travelDate);
         // Two searches per person cover every station, so none are repeated in the loop below.
         List<Reach> reaches = participants.stream()
                 .map(person -> new Reach(person,
@@ -34,12 +41,23 @@ public final class MeetingPlanner {
                         router.latestDepartures(person.homeId(), person.homeBy())))
                 .toList();
 
-        return router.stations().stream()
+        List<Meeting> meetings = timetable.stations().stream()
                 .map(station -> meetingAt(station, reaches))
                 .flatMap(Optional::stream)
                 .filter(meeting -> meeting.durationSeconds() >= minimumSeconds)
                 .sorted(LONGEST_FIRST)
                 .toList();
+        boolean complete = participants.stream()
+                .allMatch(person -> timetable.coversWindow(travelDate, person.availableFrom(), person.homeBy()));
+        return new MeetingResult(outcome(travelDate, meetings), meetings, complete);
+    }
+
+    private Outcome outcome(LocalDate travelDate, List<Meeting> meetings) {
+        // Checked first because the previous day's late trains can work on a day with no service.
+        if (!meetings.isEmpty()) {
+            return Outcome.FOUND;
+        }
+        return timetable.hasTrainsOn(travelDate) ? Outcome.NO_MEETING : Outcome.NO_SERVICE;
     }
 
     /** Empty when someone cannot reach the station or cannot get home from it. */

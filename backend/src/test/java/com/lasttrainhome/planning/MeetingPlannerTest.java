@@ -1,11 +1,11 @@
 package com.lasttrainhome.planning;
 
+import static com.lasttrainhome.TestTimetables.DATE;
 import static com.lasttrainhome.TestTimetables.timetable;
 import static com.lasttrainhome.TestTimetables.trip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.lasttrainhome.routing.DirectRouter;
 import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.Trip;
 import java.util.List;
@@ -78,8 +78,17 @@ class MeetingPlannerTest {
         assertThrows(IllegalArgumentException.class, () -> person("P", "M", "10:00:00", "10:00:00"));
     }
 
+    @Test
+    void aWindowMustStartOnTheTravelDateAndLastAtMostADay() {
+        person("P", "M", "00:00:00", "24:00:00");
+        person("P", "M", "23:59:59", "47:59:59");
+
+        assertThrows(IllegalArgumentException.class, () -> person("P", "M", "24:00:00", "25:00:00"));
+        assertThrows(IllegalArgumentException.class, () -> person("P", "M", "10:00:00", "34:00:01"));
+    }
+
     private static List<Meeting> plan(List<Participant> people, int minimumSeconds, Trip... trips) {
-        return new MeetingPlanner(new DirectRouter(timetable(trips))).findMeetings(people, minimumSeconds);
+        return new MeetingPlanner(timetable(trips)).findMeetings(DATE, people, minimumSeconds).meetings();
     }
 
     private static Participant person(String name, String station, String from, String until) {

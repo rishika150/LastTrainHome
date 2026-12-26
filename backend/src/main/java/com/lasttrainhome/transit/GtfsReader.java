@@ -1,8 +1,9 @@
 package com.lasttrainhome.transit;
 
+import static com.lasttrainhome.transit.GtfsTable.requiredId;
+import static com.lasttrainhome.transit.GtfsTable.rows;
+
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -11,33 +12,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 
 /**
- * Reads the sample timetables: small GTFS ZIPs in which every trip belongs to one daily service.
+ * Reads stations, services and trips from a small GTFS ZIP.
  *
- * <p>Feeds with weekday or dated services, frequencies, transfer rules, platforms or boarding
- * restrictions are rejected, because this reader cannot represent them.
- *
- * <p>The calendar's start and end dates are not checked, so an expired daily feed is still
- * accepted. Do not present the result as valid for a particular date.
+ * <p>Feeds with frequencies, transfer rules, platforms or boarding restrictions are rejected,
+ * because this reader cannot represent them. Times are Asia/Kolkata local times. That zone has no
+ * daylight saving, so a service day always starts at midnight and lasts 24 hours.
  */
 public final class GtfsReader {
 
-    private static final CSVFormat CSV =
-            CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).setTrim(true).get();
-
     private static final String TIMEZONE = "Asia/Kolkata";
 
-    private static final List<String> DAYS =
-            List.of("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday");
-
-    private static final List<String> UNSUPPORTED_FILES =
-            List.of("calendar_dates.txt", "frequencies.txt", "transfers.txt");
+    private static final List<String> UNSUPPORTED_FILES = List.of("frequencies.txt", "transfers.txt");
 
     public Timetable read(Path zipFile) throws IOException {
         try (ZipFile zip = new ZipFile(zipFile.toFile())) {
@@ -47,33 +36,23 @@ public final class GtfsReader {
                 }
             }
             requireSupportedTimezone(zip);
-            Set<String> services = readDailyServices(zip);
+            List<Service> services = new CalendarReader().read(zip);
             List<Station> stations = readStations(zip);
-            return new Timetable(stations, readTrips(zip, services, stations));
+            return new Timetable(stations, services, readTrips(zip, services, stations));
         }
     }
 
     private void requireSupportedTimezone(ZipFile zip) throws IOException {
-        for (CSVRecord row : rows(zip, "agency.txt")) {
+        List<CSVRecord> agencies = rows(zip, "agency.txt");
+        if (agencies.isEmpty()) {
+            throw new IllegalArgumentException("agency.txt has no agency");
+        }
+        for (CSVRecord row : agencies) {
             String timezone = row.get("agency_timezone");
             if (!timezone.equals(TIMEZONE)) {
                 throw new IllegalArgumentException("agency_timezone must be " + TIMEZONE + " but was '" + timezone + "'");
             }
         }
-    }
-
-    private Set<String> readDailyServices(ZipFile zip) throws IOException {
-        Set<String> services = new HashSet<>();
-        for (CSVRecord row : rows(zip, "calendar.txt")) {
-            String id = requiredId(row, "service_id");
-            if (!DAYS.stream().allMatch(day -> row.get(day).equals("1"))) {
-                throw new IllegalArgumentException("Service " + id + " does not run every day, which is not supported");
-            }
-            if (!services.add(id)) {
-                throw new IllegalArgumentException("Repeated service_id " + id);
-            }
-        }
-        return services;
     }
 
     private List<Station> readStations(ZipFile zip) throws IOException {
@@ -91,23 +70,21 @@ public final class GtfsReader {
         return stations;
     }
 
-    private List<Trip> readTrips(ZipFile zip, Set<String> services, List<Station> stations) throws IOException {
+    private List<Trip> readTrips(ZipFile zip, List<Service> services, List<Station> stations) throws IOException {
+        Set<String> serviceIds = new HashSet<>(services.stream().map(Service::id).toList());
+        Map<String, String> serviceByTrip = new LinkedHashMap<>();
         // The inner map orders each trip's stops by stop_sequence, since rows may appear in any order.
         Map<String, TreeMap<Integer, StopTime>> stopsByTrip = new LinkedHashMap<>();
-        Set<String> usedServices = new HashSet<>();
         for (CSVRecord row : rows(zip, "trips.txt")) {
             String serviceId = requiredId(row, "service_id");
-            if (!services.contains(serviceId)) {
+            if (!serviceIds.contains(serviceId)) {
                 throw new IllegalArgumentException("Unknown service_id " + serviceId + " in trips.txt");
             }
-            usedServices.add(serviceId);
             String tripId = requiredId(row, "trip_id");
             if (stopsByTrip.put(tripId, new TreeMap<>()) != null) {
                 throw new IllegalArgumentException("Repeated trip_id " + tripId);
             }
-        }
-        if (usedServices.size() > 1) {
-            throw new IllegalArgumentException("Only one service_id is supported but found " + usedServices);
+            serviceByTrip.put(tripId, serviceId);
         }
 
         Set<String> stationIds = new HashSet<>(stations.stream().map(Station::id).toList());
@@ -129,19 +106,11 @@ public final class GtfsReader {
 
         List<Trip> trips = new ArrayList<>();
         stopsByTrip.forEach((tripId, stops) -> {
-            Trip trip = new Trip(tripId, List.copyOf(stops.values()));
+            Trip trip = new Trip(tripId, serviceByTrip.get(tripId), List.copyOf(stops.values()));
             requireForwardInTime(trip);
             trips.add(trip);
         });
         return trips;
-    }
-
-    private String requiredId(CSVRecord row, String column) {
-        String id = row.get(column);
-        if (id.isEmpty()) {
-            throw new IllegalArgumentException("Blank " + column + " in row " + row.getRecordNumber());
-        }
-        return id;
     }
 
     /** Optional GTFS columns may be absent or blank, which means the same as their default value. */
@@ -163,21 +132,6 @@ public final class GtfsReader {
                 throw new IllegalArgumentException("Trip " + trip.id() + " goes back in time at " + stop.stationId());
             }
             previousDeparture = stop.departure();
-        }
-    }
-
-    private List<CSVRecord> rows(ZipFile zip, String fileName) throws IOException {
-        ZipEntry entry = zip.getEntry(fileName);
-        if (entry == null) {
-            throw new IllegalArgumentException("Missing " + fileName);
-        }
-        try (InputStream content = zip.getInputStream(entry)) {
-            String text = new String(content.readAllBytes(), StandardCharsets.UTF_8);
-            // Some tools put a byte order mark first, which would otherwise join the first column name.
-            String csv = text.startsWith("\uFEFF") ? text.substring(1) : text;
-            try (CSVParser parser = CSVParser.parse(csv, CSV)) {
-                return parser.getRecords();
-            }
         }
     }
 }

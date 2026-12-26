@@ -1,13 +1,84 @@
 package com.lasttrainhome.transit;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** An immutable timetable. Sorting by ID keeps results independent of row order in the source file. */
-public record Timetable(List<Station> stations, List<Trip> trips) {
+public record Timetable(List<Station> stations, List<Service> services, List<Trip> trips) {
+
+    public static final int SECONDS_PER_DAY = 24 * 60 * 60;
 
     public Timetable {
         stations = stations.stream().sorted(Comparator.comparing(Station::id)).toList();
+        services = services.stream().sorted(Comparator.comparing(Service::id)).toList();
         trips = trips.stream().sorted(Comparator.comparing(Trip::id)).toList();
+    }
+
+    public boolean covers(LocalDate date) {
+        return services.stream().anyMatch(service -> service.covers(date));
+    }
+
+    public boolean hasTrainsOn(LocalDate serviceDate) {
+        return !tripsOn(serviceDate).isEmpty();
+    }
+
+    /**
+     * Returns the trains that can be used from midnight on the travel date until the end of the
+     * next day. Each service date decides for itself whether its trains run.
+     */
+    public List<TrainRun> runsFor(LocalDate travelDate) {
+        List<TrainRun> runs = new ArrayList<>();
+        for (int day = -latestArrival() / SECONDS_PER_DAY; day <= 1; day++) {
+            LocalDate serviceDate = travelDate.plusDays(day);
+            for (Trip trip : tripsOn(serviceDate)) {
+                List<StopTime> usable = shiftedStops(trip, day * SECONDS_PER_DAY);
+                if (usable.size() > 1) {
+                    runs.add(new TrainRun(trip.id(), serviceDate, usable));
+                }
+            }
+        }
+        return runs;
+    }
+
+    /**
+     * Whether every service date whose trains could run between two times is covered. The times count
+     * from midnight on the travel date. If not, a journey may exist that this timetable cannot show.
+     */
+    public boolean coversWindow(LocalDate travelDate, int from, int until) {
+        int latestArrival = latestArrival();
+        for (int day = -latestArrival / SECONDS_PER_DAY; day <= 1; day++) {
+            int midnight = day * SECONDS_PER_DAY;
+            boolean couldMatter = midnight < until && midnight + latestArrival > from;
+            if (couldMatter && !covers(travelDate.plusDays(day))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private int latestArrival() {
+        return trips.stream().mapToInt(trip -> trip.stopTimes().getLast().arrival()).max().orElse(0);
+    }
+
+    private List<Trip> tripsOn(LocalDate serviceDate) {
+        Set<String> running = new HashSet<>();
+        for (Service service : services) {
+            if (service.runsOn(serviceDate)) {
+                running.add(service.id());
+            }
+        }
+        return trips.stream().filter(trip -> running.contains(trip.serviceId())).toList();
+    }
+
+    /** Moves a trip onto the travel date's timeline, leaving out stops it left before that date began. */
+    private static List<StopTime> shiftedStops(Trip trip, int shift) {
+        return trip.stopTimes().stream()
+                .filter(stop -> stop.departure() + shift >= 0)
+                .map(stop -> new StopTime(stop.stationId(), stop.arrival() + shift, stop.departure() + shift))
+                .toList();
     }
 }

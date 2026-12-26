@@ -1,12 +1,43 @@
 # Progress
 
-**Current state:** Stage 1 is complete. Stage 2 has not started.
+**Current state:** Stage 2A is complete. Stage 2B has not started.
 
 | Stage | Status |
 |---|---|
 | 0 · Data and example | Complete, 27 December 2026 |
 | 1 · First working route | Complete, 27 December 2026 |
-| 2 to 7 | Not started |
+| 2A · Calendars and service days | Complete, 27 December 2026 |
+| 2B · Time-expanded graph and Dijkstra | Not started |
+| 2C · Transfers and journey reconstruction | Not started |
+| 2D · Import validation and immutable snapshots | Not started |
+| 3 to 7 | Not started |
+
+## Stage 2A evidence
+
+Every search now takes a travel date. The timetable reads `calendar.txt`, `calendar_dates.txt` or both, and places each train on a timeline that starts at midnight on the travel date. Trains from earlier service dates that run past midnight and trains from the next service date are included.
+
+```bash
+cd backend && ./mvnw test
+```
+
+103 tests ran and passed, including the unchanged Park and Lake results for 15 January 2027.
+
+A search with no meeting reports one of three reasons: the date is not covered, no service runs that day, or trains run but no meeting is possible. It also says whether the timetable covers everyone's whole time window. Without that, an evening on the last covered date could wrongly appear to have no way home the next morning.
+
+One-off checks, not kept in the project:
+
+- 2,400 searches on 600 random timetables gave the same outcomes, stations and times as a separate calculation using calendar dates and clock times. Whenever a result was marked complete, adding every possible train on uncovered dates did not change it.
+- The tests failed for each of thirteen deliberate faults, such as ignoring removed dates or yesterday's trains.
+- All tests passed with the system timezone set to New York.
+
+Current limits:
+
+- Journeys use one train. Changing trains comes in Stages 2B and 2C.
+- Near the edge of the timetable's dates, trains from an uncovered day are unknown. Those results are marked incomplete and may miss an option.
+- A date counts as covered when any one service covers it, even if another service in the feed has expired.
+- Feeds with frequencies, transfer rules, platforms or boarding restrictions are rejected. `feed_info.txt` dates are not compared with the calendar.
+- Stops are matched by ID only. Platforms listed as unrelated stops would be treated as different stations.
+- Stations are ranked by meeting length, then station ID. Reserved travel time, the reported shortfall and suggested changes come in Stage 3.
 
 ## Stage 1 evidence
 
@@ -16,7 +47,7 @@ The engine reads a timetable ZIP, finds direct journeys to and from every statio
 cd backend && ./mvnw test
 ```
 
-57 tests ran and passed. The acceptance test compares the engine with `fixtures/expected-results.json` and prints what it calculated:
+57 tests ran and passed at the end of the stage. The acceptance test compares the engine with `fixtures/expected-results.json` and prints what it calculated:
 
 | Request | Observed result |
 |---|---|
@@ -27,16 +58,6 @@ cd backend && ./mvnw test
 | B free at 18:16, 75 minutes | Lake 75 |
 
 One-off check: twelve deliberate faults were introduced one at a time in temporary copies, such as missing a train at its exact departure time or using the wrong person's deadline. The tests failed for all twelve.
-
-The reader is only meant for the sample timetables. It rejects what it cannot represent: several services, services that do not run every day, date exceptions, frequencies, transfer rules, platforms, boarding restrictions, other timezones, and blank, repeated or unknown IDs.
-
-Current limits:
-
-- Journeys use one train. Changing trains comes in Stage 2.
-- The calendar's start and end dates are not checked, so an expired daily feed is still accepted. Results must not be offered for a date until Stage 2 adds this.
-- Trains from the previous service day that run after midnight are not included.
-- Stops are matched by ID only. Platforms listed as unrelated stops would be treated as different stations.
-- Stations are ranked by meeting length, then station ID. Reserved travel time, the reported shortfall and suggested changes come in Stage 3.
 
 ## Stage 0 evidence
 
@@ -85,6 +106,4 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 
 ## Next action
 
-**Mandatory first task in Stage 2: calendar validation.** Every search must take a travel date, use only trips that run on it, and reject dates outside the timetable's coverage. Tests must cover expired and future calendars, weekday services, date exceptions and trains from the previous service day. Stage 2 cannot be completed without this.
-
-The rest of Stage 2: changes between trains with walking time and a limit, overnight service, full import validation and safe timetable replacement.
+Stage 2B: a time-expanded graph searched with Dijkstra's algorithm, forward from each person's start and backward from their deadline.
