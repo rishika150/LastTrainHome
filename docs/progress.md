@@ -1,12 +1,42 @@
 # Progress
 
-**Current state:** Stage 0 is complete. Stage 1 has not started.
+**Current state:** Stage 1 is complete. Stage 2 has not started.
 
 | Stage | Status |
 |---|---|
 | 0 · Data and example | Complete, 27 December 2026 |
-| 1 · First working route | Not started |
+| 1 · First working route | Complete, 27 December 2026 |
 | 2 to 7 | Not started |
+
+## Stage 1 evidence
+
+The engine reads a timetable ZIP, finds direct journeys to and from every station, and ranks the stations where everyone can meet. It is plain Java 21 with no framework.
+
+```bash
+cd backend && ./mvnw test
+```
+
+57 tests ran and passed. The acceptance test compares the engine with `fixtures/expected-results.json` and prints what it calculated:
+
+| Request | Observed result |
+|---|---|
+| 75 minutes | Park 90, then Lake 75 |
+| 90 minutes | Park only |
+| 95 minutes | No station qualifies |
+| Ninth trip, 95 minutes | No station qualifies until A's deadline moves by 5 minutes, then Park 100 |
+| B free at 18:16, 75 minutes | Lake 75 |
+
+One-off check: twelve deliberate faults were introduced one at a time in temporary copies, such as missing a train at its exact departure time or using the wrong person's deadline. The tests failed for all twelve.
+
+The reader is only meant for the sample timetables. It rejects what it cannot represent: several services, services that do not run every day, date exceptions, frequencies, transfer rules, platforms, boarding restrictions, other timezones, and blank, repeated or unknown IDs.
+
+Current limits:
+
+- Journeys use one train. Changing trains comes in Stage 2.
+- The calendar's start and end dates are not checked, so an expired daily feed is still accepted. Results must not be offered for a date until Stage 2 adds this.
+- Trains from the previous service day that run after midnight are not included.
+- Stops are matched by ID only. Platforms listed as unrelated stops would be treated as different stations.
+- Stations are ranked by meeting length, then station ID. Reserved travel time, the reported shortfall and suggested changes come in Stage 3.
 
 ## Stage 0 evidence
 
@@ -55,4 +85,6 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 
 ## Next action
 
-Stage 1: a Maven Java 21 engine that reads the fixture, finds direct journeys forward and backward, and ranks the stations. Its results must match `fixtures/expected-results.json`.
+**Mandatory first task in Stage 2: calendar validation.** Every search must take a travel date, use only trips that run on it, and reject dates outside the timetable's coverage. Tests must cover expired and future calendars, weekday services, date exceptions and trains from the previous service day. Stage 2 cannot be completed without this.
+
+The rest of Stage 2: changes between trains with walking time and a limit, overnight service, full import validation and safe timetable replacement.

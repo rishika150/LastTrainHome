@@ -1,0 +1,135 @@
+package com.lasttrainhome;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lasttrainhome.planning.Itinerary;
+import com.lasttrainhome.planning.Meeting;
+import com.lasttrainhome.planning.MeetingPlanner;
+import com.lasttrainhome.planning.Participant;
+import com.lasttrainhome.routing.DirectRouter;
+import com.lasttrainhome.routing.Ride;
+import com.lasttrainhome.transit.GtfsReader;
+import com.lasttrainhome.transit.ServiceTime;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+/**
+ * Runs the engine on the sample timetables and compares it with expected-results.json.
+ * The Python verifier checks the same file, so the two implementations check each other.
+ */
+class ParkLakeAcceptanceTest {
+
+    private static final Path FIXTURES = Path.of("..", "fixtures");
+
+    static Stream<String> scenarioIds() throws IOException {
+        return expectedResults().get("scenarios").findValuesAsText("id").stream();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("scenarioIds")
+    void matchesTheExpectedResult(String id) throws IOException {
+        JsonNode scenario = scenario(id);
+        JsonNode expected = scenario.get("expected");
+        MeetingPlanner planner = planner(scenario);
+        List<Participant> people = participants(scenario);
+        int minimumSeconds = scenario.get("minimumMinutes").asInt() * 60;
+
+        List<Meeting> meetings = planner.findMeetings(people, minimumSeconds);
+        print(id, meetings);
+
+        if (expected.get("outcome").asText().equals("FEASIBLE")) {
+            assertRanking(expected.get("ranking"), meetings);
+            return;
+        }
+        assertEquals(List.of(), meetings);
+        Meeting longest = planner.findMeetings(people, 1).getFirst();
+        assertEquals(expected.get("bestStation").asText(), longest.station().id());
+        assertEquals(expected.get("bestMinutes").asInt() * 60, longest.durationSeconds());
+
+        // The engine does not search for helpful changes yet, so apply the listed ones and check the outcome.
+        for (JsonNode relaxation : expected.get("relaxations")) {
+            List<Meeting> relaxed = planner.findMeetings(relax(people, relaxation), minimumSeconds);
+            print(id + ", after the change", relaxed);
+            assertEquals(relaxation.get("station").asText(), relaxed.getFirst().station().id());
+            assertEquals(relaxation.get("minutes").asInt() * 60, relaxed.getFirst().durationSeconds());
+        }
+    }
+
+    private static void assertRanking(JsonNode expected, List<Meeting> actual) {
+        assertEquals(expected.size(), actual.size());
+        for (int i = 0; i < actual.size(); i++) {
+            Meeting meeting = actual.get(i);
+            JsonNode option = expected.get(i);
+            assertEquals(option.get("station").asText(), meeting.station().id());
+            assertEquals(option.get("start").asText(), ServiceTime.format(meeting.start()));
+            assertEquals(option.get("end").asText(), ServiceTime.format(meeting.end()));
+            assertEquals(option.get("minutes").asInt() * 60, meeting.durationSeconds());
+            for (Itinerary itinerary : meeting.itineraries()) {
+                List<String> trips = Stream.of(itinerary.outbound(), itinerary.homeward())
+                        .flatMap(journey -> journey.rides().stream())
+                        .map(Ride::tripId)
+                        .toList();
+                List<String> expectedTrips = new ArrayList<>();
+                option.get("trips").get(itinerary.participant().name()).forEach(trip -> expectedTrips.add(trip.asText()));
+                assertEquals(expectedTrips, trips);
+            }
+        }
+    }
+
+    private static List<Participant> relax(List<Participant> people, JsonNode relaxation) {
+        int seconds = relaxation.get("byMinutes").asInt() * 60;
+        boolean laterDeadline = relaxation.get("change").asText().equals("homeBy");
+        return people.stream()
+                .map(p -> !p.name().equals(relaxation.get("person").asText()) ? p
+                        : new Participant(p.name(), p.originId(), p.homeId(),
+                                laterDeadline ? p.availableFrom() : p.availableFrom() - seconds,
+                                laterDeadline ? p.homeBy() + seconds : p.homeBy()))
+                .toList();
+    }
+
+    private static List<Participant> participants(JsonNode scenario) throws IOException {
+        List<Participant> people = new ArrayList<>();
+        expectedResults().get("people").properties().forEach(entry -> {
+            JsonNode person = entry.getValue();
+            JsonNode override = scenario.path("overrides").path(entry.getKey());
+            people.add(new Participant(entry.getKey(), person.get("origin").asText(), person.get("home").asText(),
+                    ServiceTime.parse(override.path("availableFrom").asText(person.get("availableFrom").asText())),
+                    ServiceTime.parse(override.path("homeBy").asText(person.get("homeBy").asText()))));
+        });
+        return people;
+    }
+
+    private static MeetingPlanner planner(JsonNode scenario) throws IOException {
+        Path zipFile = FIXTURES.resolve(scenario.get("timetable").asText() + ".zip");
+        return new MeetingPlanner(new DirectRouter(new GtfsReader().read(zipFile)));
+    }
+
+    private static JsonNode scenario(String id) throws IOException {
+        for (JsonNode scenario : expectedResults().get("scenarios")) {
+            if (scenario.get("id").asText().equals(id)) {
+                return scenario;
+            }
+        }
+        throw new IllegalArgumentException("Unknown scenario " + id);
+    }
+
+    private static JsonNode expectedResults() throws IOException {
+        return new ObjectMapper().readTree(FIXTURES.resolve("expected-results.json").toFile());
+    }
+
+    private static void print(String title, List<Meeting> meetings) {
+        System.out.println(title + (meetings.isEmpty() ? ": no station qualifies" : ""));
+        for (Meeting meeting : meetings) {
+            System.out.printf("  %s %s to %s, %d minutes%n", meeting.station().name(),
+                    ServiceTime.format(meeting.start()), ServiceTime.format(meeting.end()),
+                    meeting.durationSeconds() / 60);
+        }
+    }
+}
