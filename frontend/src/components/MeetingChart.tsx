@@ -2,7 +2,7 @@ import { House } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { Group, Itinerary, Journey, Recommendation } from '../api/types';
 import { lineColor } from '../lib/lines';
-import { clock, deadline, deadlineMinute, duration, hourMarks, markShift, minuteOn, startMinute, timeOf } from '../lib/time';
+import { clockOn, deadline, deadlineMinute, duration, hourMarks, markShift, minuteOn, startMinute, timeOf } from '../lib/time';
 
 interface Props {
   recommendation: Recommendation;
@@ -55,7 +55,7 @@ export function MeetingChart({ recommendation, group }: Props) {
               </span>
             </span>
             <span className="visually-hidden">
-              {`Arrives ${clock(itinerary.outbound.arrival)}, must leave ${clock(itinerary.homeward.departure)}, at the home station at ${clock(itinerary.homeward.arrival)}, deadline ${deadline(member, group.travelDate)}.`}
+              {`Arrives ${clockOn(itinerary.outbound.arrival, group.travelDate)}, must leave ${clockOn(itinerary.homeward.departure, group.travelDate)}, at the home station at ${clockOn(itinerary.homeward.arrival, group.travelDate)}, deadline ${deadline(member, group.travelDate)}.`}
             </span>
           </li>
         ))}

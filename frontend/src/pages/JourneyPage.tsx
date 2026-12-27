@@ -7,7 +7,7 @@ import { Notice } from '../components/Notice';
 import { SchematicMap } from '../components/SchematicMap';
 import { changesText, stopsText } from '../lib/explain';
 import { lineColor } from '../lib/lines';
-import { clock, clockOn, dateOf, deadline, duration, formatShortDate, secondsToSpare } from '../lib/time';
+import { clockOn, dateOf, deadline, duration, formatShortDate, secondsToSpare } from '../lib/time';
 import { CalculationProblem, useCalculatedPlan } from './ResultsPage';
 
 export function JourneyPage() {
@@ -61,7 +61,7 @@ export function JourneyPage() {
     <div className="journey-page">
       {back}
       {outdated && (
-        <Notice kind="warning" title="This journey is out of date" action={<button type="button" className="button" onClick={calculate}>Recalculate</button>}>
+        <Notice kind="warning" title="This journey is out of date" action={<button type="button" className="button" disabled={calculating} onClick={calculate}>{calculating ? 'Recalculating…' : 'Recalculate'}</button>}>
           <p>Someone has changed the plan since it was worked out.</p>
         </Notice>
       )}
@@ -105,7 +105,7 @@ export function JourneyPage() {
           <JourneySummary journey={journey} />
           {direction === 'homeward' && <Deadline journey={journey} member={member} travelDate={plan.travelDate} />}
           <JourneySteps journey={journey} travelDate={plan.travelDate} />
-          {direction === 'homeward' && <MissedConnections itinerary={itinerary} member={member} travelDate={plan.travelDate} />}
+          {direction === 'homeward' && <MissedConnections itinerary={itinerary} member={member} travelDate={plan.travelDate} complete={plan.complete} />}
         </div>
         <aside aria-label="Map of this journey">
           {journey.rides.length > 0 && (
@@ -118,7 +118,7 @@ export function JourneyPage() {
 }
 
 const times = (journey: Journey, travelDate: string) =>
-  journey.rides.length === 0 ? 'no travel' : `${clock(journey.departure)} – ${clockOn(journey.arrival, travelDate)}`;
+  journey.rides.length === 0 ? 'no travel' : `${clockOn(journey.departure, travelDate)} – ${clockOn(journey.arrival, travelDate)}`;
 
 function JourneySummary({ journey }: { journey: Journey }) {
   if (journey.rides.length === 0) {
@@ -205,7 +205,7 @@ function RideStep({ ride, travelDate }: { ride: Ride; travelDate: string }) {
             <ul>
               {between.map((stop) => (
                 <li key={stop.station.id}>
-                  <time dateTime={stop.arrival}>{clock(stop.arrival)}</time> {stop.station.name}
+                  <time dateTime={stop.arrival}>{clockOn(stop.arrival, travelDate)}</time> {stop.station.name}
                 </li>
               ))}
             </ul>
@@ -237,7 +237,7 @@ const ChangeStep = ({ change }: { change: Change }) => (
   </div>
 );
 
-function MissedConnections({ itinerary, member, travelDate }: { itinerary: Itinerary; member: Member; travelDate: string }) {
+function MissedConnections({ itinerary, member, travelDate, complete }: { itinerary: Itinerary; member: Member; travelDate: string; complete: boolean }) {
   if (itinerary.missedConnections.length === 0) return null;
   return (
     <section className="missed" aria-labelledby="missed-heading">
@@ -247,7 +247,10 @@ function MissedConnections({ itinerary, member, travelDate }: { itinerary: Itine
           <Missed key={missed.missedTripId} missed={missed} home={itinerary.homeward.to.name} member={member} travelDate={travelDate} />
         ))}
       </ul>
-      <p className="hint">This compares timetables only. It does not say how likely a delay is.</p>
+      <p className="hint">
+        This compares timetables only. It does not say how likely a delay is.
+        {!complete && ' Someone’s time reaches a day without a timetable, so there may be later trains that we cannot see.'}
+      </p>
     </section>
   );
 }
@@ -257,11 +260,11 @@ function Missed({ missed, home, member, travelDate }: { missed: MissedConnection
   return (
     <li className={fallback ? 'has-fallback' : 'no-fallback'}>
       <p>
-        The <strong>{clock(missed.missedDeparture)}</strong> from <strong>{missed.station.name}</strong>
+        The <strong>{clockOn(missed.missedDeparture, travelDate)}</strong> from <strong>{missed.station.name}</strong>
       </p>
       {fallback ? (
         <p>
-          Take the {clock(fallback.departure)} {fallback.rides.map((ride) => ride.line.name).join(', then ')} and reach {fallback.to.name} at{' '}
+          Take the {clockOn(fallback.departure, travelDate)} {fallback.rides.map((ride) => ride.line.name).join(', then ')} and reach {fallback.to.name} at{' '}
           <strong>{clockOn(fallback.arrival, travelDate)}</strong>. That is still in time for {deadline(member, travelDate)}.
         </p>
       ) : (

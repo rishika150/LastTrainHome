@@ -20,13 +20,24 @@ interface PlanContext {
   calculationError: unknown;
   calculate: () => void;
   refresh: () => Promise<void>;
-  /**
-   * Runs a change to the group and keeps its answer. If someone else was faster, the latest group is
-   * loaded. The change is then repeated if what it is about is still the same, and otherwise the
-   * person has to look at it again.
-   */
-  change: (action: (group: Group) => Promise<Group | undefined>, about?: (group: Group) => unknown) => Promise<void>;
+  change: (action: (group: Group) => Promise<Group | undefined>, options?: ChangeOptions) => Promise<void>;
 }
+
+/**
+ * How to change a group that others can change too. The backend refuses a change that is not based on
+ * the latest revision, so an old basis can never overwrite anything unnoticed.
+ */
+interface ChangeOptions {
+  /** The group that the person was looking at when they began. Without it, the one that is shown now. */
+  basis?: Group;
+  /**
+   * What the change depends on. If that is still the same in the latest group, the change is repeated
+   * with it. Otherwise, or without this, the person has to look at it again.
+   */
+  about?: (group: Group) => unknown;
+}
+
+export const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
 const Context = createContext<PlanContext | null>(null);
 
@@ -108,8 +119,8 @@ function LoadedPlan({ groupId }: { groupId: string }) {
   }, [load, fail]);
 
   const change = useCallback(
-    async (action: (group: Group) => Promise<Group | undefined>, about?: (group: Group) => unknown) => {
-      if (!group) return;
+    async (action: (group: Group) => Promise<Group | undefined>, { basis = group ?? undefined, about }: ChangeOptions = {}) => {
+      if (!basis) return;
       const attempt = async (current: Group) => {
         const changed = await action(current);
         if (changed) accept(changed);
@@ -117,16 +128,16 @@ function LoadedPlan({ groupId }: { groupId: string }) {
       };
       try {
         try {
-          await attempt(group);
+          await attempt(basis);
         } catch (problem) {
           if (!about || !(problem instanceof ApiError && problem.code === 'STALE_REVISION')) throw problem;
           const latest = await load();
-          if (JSON.stringify(about(latest)) !== JSON.stringify(about(group))) throw problem;
+          if (!same(about(latest), about(basis))) throw problem;
           await attempt(latest);
         }
       } catch (problem) {
         if (isEnding(problem)) fail(problem);
-        else if (problem instanceof ApiError && ['STALE_REVISION', 'GROUP_CLOSED', 'MEMBER_NOT_FOUND'].includes(problem.code)) {
+        else if (problem instanceof ApiError && ['STALE_REVISION', 'GROUP_CLOSED', 'MEMBER_NOT_FOUND', 'ALREADY_JOINED'].includes(problem.code)) {
           await load().catch(() => undefined);
         }
         throw problem;

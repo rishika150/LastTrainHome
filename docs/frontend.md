@@ -51,7 +51,10 @@ e2e/           Browser tests
 - A plan is kept together with the group it was calculated for. When the group's revision moves on, the result stays visible and is marked as out of date.
 - Answers can arrive late. An older revision of the group never replaces a newer one, and only the answer to the latest calculation is used.
 - The group is read again when someone returns to the tab, after every change, and with the Refresh button. There is no live connection.
-- When a change is refused because someone else was faster, the latest group is loaded. If a person's own details are still the same, their change is sent again. Otherwise the form keeps what was entered and asks them to check it.
+- An open dialog stays tied to the revision it began with, even when the group behind it is read again. The backend refuses a change that is based on an old revision, so old entries cannot replace newer ones unnoticed.
+- If something else in the group changed, for example another person's times, the same change is sent again with the latest revision. That is safe, because it replaces only what is still as it was.
+- If the details being edited changed, the dialog shows what is saved and what was entered. It saves nothing until the person has chosen one.
+- A suggestion belongs to the revision it was calculated for. As soon as the group is newer, or while a calculation runs, it cannot be used.
 - Creating a plan takes two requests. If the second one fails, trying again continues with the group that was already made.
 
 ## Privacy

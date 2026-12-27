@@ -127,7 +127,7 @@ test('explains impossible journeys, and refuses a day without a timetable', asyn
   const { id } = await groupOf(page, browser, [member('Asha', 'UNIVERSITY', direct), member('Bilal', 'LIGHTHOUSE', direct)]);
   await page.goto(`/plans/${id}/results`);
   await expect(page.getByRole('heading', { name: 'No station works for everyone' })).toBeVisible();
-  await expect(page.getByText('No single change of up to 30 minutes')).toBeVisible();
+  await expect(page.getByText('None of these was enough')).toBeVisible();
 
   await page.getByRole('link', { name: 'Go to the group' }).click();
   await page.getByRole('button', { name: 'Meeting settings' }).click();
@@ -145,6 +145,25 @@ test('warns when the timetable covers only a part of the evening', async ({ page
   await page.getByRole('button', { name: 'Details about this timetable' }).click();
   await expect(page.getByText('Simulation. It does not describe a live service')).toBeVisible();
   await expect(page.getByText(/entrance and its platforms is not included/)).toBeVisible();
+});
+
+test('names the date wherever a meeting and its trains are after midnight', async ({ page, browser }) => {
+  const night = { availableFrom: '23:50', homeBy: '00:30', homeByNextDay: true };
+  const { id } = await groupOf(page, browser, [member('Asha', 'CARGO_ROAD', { ...night, homeStationId: 'OLD_PIER' }), member('Bilal', 'MUSEUM', night)], { minimumMinutes: 15 });
+  const answer = page.waitForResponse((response) => response.url().endsWith('/recommendations'));
+  await page.goto(`/plans/${id}/results`);
+  const plan = (await (await answer).json()) as Plan;
+  const [best] = plan.recommendations;
+  if (!best) throw new Error('They should be able to meet');
+  expect(best.start.slice(0, 10), 'the meeting starts after midnight').toBe('2027-03-17');
+  const at = (moment: string) => `${moment.slice(11, moment.slice(16, 19) === ':00' ? 16 : 19)} (Wed 17 Mar)`;
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${best.station.name}, ${at(best.start)} to ${at(best.end)}`);
+  await expect(page.locator('.verdict .lead')).toContainText(/together on Wednesday,? 17 March 2027/);
+  await expect(page.locator('.choice-time').first()).toHaveText(`${at(best.start)} – ${at(best.end)}`);
+  await expect(page.locator('.meeting-chart .visually-hidden').first()).toContainText('(Wed 17 Mar), must leave');
+  await page.getByRole('link', { name: 'Asha', exact: true }).click();
+  await page.getByRole('button', { name: /Going home/ }).click();
+  await expect(page.getByRole('button', { name: /Going home/ })).toContainText('00:20 (Wed 17 Mar) – 00:26 (Wed 17 Mar)');
 });
 
 test('a change makes the result out of date until it is worked out again', async ({ page, browser }) => {

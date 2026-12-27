@@ -3,8 +3,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { messageFor } from '../api/messages';
-import type { Itinerary, MemberDetails, Plan, Recommendation, Settings, Suggestion } from '../api/types';
-import { EditMemberDialog, SettingsDialog } from '../components/GroupDialogs';
+import type { Itinerary, Member, MemberDetails, Plan, Recommendation, Settings, Suggestion } from '../api/types';
+import { EditMemberDialog, type Proposal, SettingsDialog } from '../components/GroupDialogs';
 import { LineChip } from '../components/LineChip';
 import { MeetingChart } from '../components/MeetingChart';
 import { Notice } from '../components/Notice';
@@ -70,7 +70,7 @@ export function ResultsPage() {
         </Notice>
       ) : calculated ? (
         <div className={outdated || calculating ? 'result old' : 'result'} aria-busy={calculating}>
-          <Result {...calculated} />
+          <Result {...calculated} current={!outdated && !calculating} onRecalculate={calculateAgain} />
         </div>
       ) : (
         calculating && <Calculating people={group.members.length} />
@@ -114,13 +114,20 @@ export function CalculationProblem({ error, onRetry }: { error: unknown; onRetry
   );
 }
 
-function Result({ plan, group }: Calculated) {
+interface ResultProps extends Calculated {
+  /** Whether this still is the answer for the group as it is now. */
+  current: boolean;
+  onRecalculate: () => void;
+}
+
+function Result({ plan, group, current, onRecalculate }: ResultProps) {
   const [search, setSearch] = useSearchParams();
   const selected = plan.recommendations.find((each) => each.station.id === search.get('station')) ?? plan.recommendations[0];
   const incomplete = !plan.complete && (
     <Notice kind="warning" title="Part of the time is not covered">
       <p>
-        Someone’s time reaches a day without a timetable. What you see here works, but there may be something better that we cannot see.
+        Someone’s time reaches a day without a timetable, so there may be trains that we cannot see.{' '}
+        {selected ? 'What you see here works, but there may be something better.' : 'So a meeting may be possible although we find none.'}
       </p>
     </Notice>
   );
@@ -128,7 +135,7 @@ function Result({ plan, group }: Calculated) {
     return (
       <>
         {incomplete}
-        <NoMeeting plan={plan} group={group} />
+        <NoMeeting plan={plan} group={group} current={current} onRecalculate={onRecalculate} />
       </>
     );
   }
@@ -141,10 +148,10 @@ function Result({ plan, group }: Calculated) {
       <header className="verdict">
         <p className="verdict-rank">{best ? 'Best place to meet' : `Choice ${selected.rank} of ${plan.recommendations.length}`}</p>
         <h1>
-          {station}, {clock(selected.start)} to {clockOn(selected.end, plan.travelDate)}
+          {station}, {clockOn(selected.start, plan.travelDate)} to {clockOn(selected.end, plan.travelDate)}
         </h1>
         <p className="lead">
-          {duration(selected.durationSeconds)} together on {formatDate(plan.travelDate)}. Leave by {clock(selected.end)} so that everyone reaches their home station in time.
+          {duration(selected.durationSeconds)} together on {formatDate(dateOf(selected.start))}. Leave by {clockOn(selected.end, plan.travelDate)} so that everyone reaches their home station in time.
         </p>
         <nav className="journey-links" aria-label="Individual journeys">
           <span>Trains for</span>
@@ -160,7 +167,7 @@ function Result({ plan, group }: Calculated) {
 
       <section aria-labelledby="evening-heading">
         <h2 id="evening-heading">Meeting timeline</h2>
-        <p>{limitText(selected)}</p>
+        <p>{limitText(selected, plan.travelDate)}</p>
         <MeetingChart recommendation={selected} group={group} />
       </section>
 
@@ -188,17 +195,31 @@ function Result({ plan, group }: Calculated) {
 
 const journeyPath = (stationId: string, memberId: string) => `${encodeURIComponent(stationId)}/${memberId}`;
 
-function limitText(selected: Recommendation): string {
+function limitText(selected: Recommendation, travelDate: string): string {
+  const start = clockOn(selected.start, travelDate);
+  const end = clockOn(selected.end, travelDate);
   const last = namesOf(selected, selected.startSetBy);
   const first = namesOf(selected, selected.endSetBy);
   const several = (ids: string[]) => ids.length > 1;
   if (last === first) {
-    return `${last} ${several(selected.startSetBy) ? 'arrive' : 'arrives'} last, at ${clock(selected.start)}, and ${several(selected.endSetBy) ? 'have' : 'has'} to leave first, at ${clock(selected.end)}.`;
+    return `${last} ${several(selected.startSetBy) ? 'arrive' : 'arrives'} last, at ${start}, and ${several(selected.endSetBy) ? 'have' : 'has'} to leave first, at ${end}.`;
   }
   return (
-    `${last} ${several(selected.startSetBy) ? 'arrive' : 'arrives'} last, at ${clock(selected.start)}. ` +
-    `${first} ${several(selected.endSetBy) ? 'have' : 'has'} to leave first, at ${clock(selected.end)}.`
+    `${last} ${several(selected.startSetBy) ? 'arrive' : 'arrives'} last, at ${start}. ` +
+    `${first} ${several(selected.endSetBy) ? 'have' : 'has'} to leave first, at ${end}.`
   );
+}
+
+/** Someone arrives at the very second when someone else, or they themselves, must leave. */
+function handover(closest: Recommendation, travelDate: string): string {
+  const arriving = namesOf(closest, closest.startSetBy);
+  const leaving = namesOf(closest, closest.endSetBy);
+  const arrive = closest.startSetBy.length > 1 ? 'arrive' : 'arrives';
+  const have = closest.endSetBy.length > 1 ? 'have' : 'has';
+  const at = clockOn(closest.start, travelDate);
+  return arriving === leaving
+    ? `${arriving} ${arrive} at ${at} and ${have} to leave again at the same moment.`
+    : `${arriving} ${arrive} at ${at}, exactly when ${leaving} ${have} to leave.`;
 }
 
 /** Compares the stations side by side, so it is clear what is gained and lost with each. */
@@ -221,7 +242,7 @@ function Choices({ plan, selected, onSelect }: { plan: Plan; selected: Recommend
                 <b>{duration(choice.durationSeconds)}</b> together
               </span>
               <span className="choice-time">
-                {clock(choice.start)} – {clockOn(choice.end, plan.travelDate)}
+                {clockOn(choice.start, plan.travelDate)} – {clockOn(choice.end, plan.travelDate)}
               </span>
               <span className="choice-facts">
                 <span>
@@ -254,8 +275,8 @@ function Choices({ plan, selected, onSelect }: { plan: Plan; selected: Recommend
         <summary>What is reserved travel time?</summary>
         <p>
           It is the part of a person’s evening that cannot be spent at the meeting: from when they are available until they arrive, and from when
-          they leave until the time they must be at their home station. It includes trains, changes, waiting and any minutes to spare at the end, so
-          it is longer than the journeys themselves.
+          they leave until the time they must be at their home station. It includes trains, changes, waiting and any minutes to spare at the end. So it
+          is never less than the journeys themselves, and equal to them only when there is no waiting for the first train and no time to spare.
         </p>
         <p>
           For example, someone is available from 18:00, arrives at 18:30, leaves at 20:00 and must be at the home station by 20:45. That reserves 30 +
@@ -316,22 +337,33 @@ const REASONS: Record<Exclude<Plan['outcome'], 'FOUND' | 'TOO_SHORT'>, { title: 
     title: 'There is no timetable for this day',
     text: 'So we cannot say anything about it. Choose a day that the timetable covers.',
   },
-  NO_SERVICE: { title: 'No trains run on this day', text: 'The timetable covers this day and has no service on it. Choose another day.' },
+  NO_SERVICE: {
+    title: 'No trains run while you are out',
+    text: 'No train starts on this day, and none from the night before or the next morning fits anyone’s times. Choose another day.',
+  },
   UNREACHABLE: {
     title: 'No station works for everyone',
     text: 'There is no station that each of you can reach and still be back at your home station in time.',
   },
   NO_SHARED_TIME: {
-    title: 'You would just miss each other',
+    title: 'You would miss each other',
     text: 'There are stations that each of you can use, but never at the same time.',
   },
 };
 
-type Review = { kind: 'member'; proposed: Partial<MemberDetails>; note: string } | { kind: 'settings'; proposed: Partial<Settings>; note: string };
+type Review = { member: Member; proposal: Proposal<MemberDetails> } | { member: null; proposal: Proposal<Settings> };
 
-function NoMeeting({ plan, group }: Calculated) {
+function NoMeeting({ plan, group, current, onRecalculate }: ResultProps) {
   const [review, setReview] = useState<Review | null>(null);
   const latest = usePlan().group;
+  /** A proposal belongs to the group that was planned, and is refused once that has changed. */
+  const basis = {
+    calculatedFor: group,
+    onRecalculate: () => {
+      setReview(null);
+      onRecalculate();
+    },
+  };
   const { closest, shortfallSeconds, blockedBy, suggestions } = plan.noMeeting ?? { closest: null, shortfallSeconds: null, blockedBy: [], suggestions: [] };
   const host = latest.you.role === 'HOST' && !latest.closed;
   const me = latest.members.find((member) => member.id === latest.you.memberId);
@@ -341,7 +373,15 @@ function NoMeeting({ plan, group }: Calculated) {
 
   let title: string;
   let text: ReactNode;
-  if (plan.outcome === 'TOO_SHORT' && closest && shortfallSeconds !== null) {
+  if (plan.outcome === 'TOO_SHORT' && closest?.durationSeconds === 0) {
+    title = 'There is no time to meet';
+    text = (
+      <>
+        The closest you get is {closest.station.name}. There, {handover(closest, plan.travelDate)} That leaves <strong>no time together</strong>,
+        and you asked for {minimum}.
+      </>
+    );
+  } else if (plan.outcome === 'TOO_SHORT' && closest && shortfallSeconds !== null) {
     title = `You can meet, but not for ${minimum}`;
     text = (
       <>
@@ -373,7 +413,7 @@ function NoMeeting({ plan, group }: Calculated) {
           <>
             <p>
               {suggestions.length === 1 ? 'This change' : 'Either of these changes'} makes the meeting possible. Each was checked against the timetable, and nothing
-              changes until someone saves it.
+              changes until someone saves it. We try steps of 5 minutes, so a slightly smaller change may be enough.
             </p>
             <ul className="suggestions">
               {suggestions.map((suggestion) => (
@@ -382,16 +422,20 @@ function NoMeeting({ plan, group }: Calculated) {
                   suggestion={suggestion}
                   name={nameOf(suggestion.memberId)}
                   travelDate={plan.travelDate}
+                  current={current}
                   onReview={
                     me?.id === suggestion.memberId && !latest.closed
                       ? () =>
                           setReview({
-                            kind: 'member',
-                            proposed:
-                              suggestion.change === 'HOME_LATER'
-                                ? { homeBy: clock(suggestion.suggested), homeByNextDay: dateOf(suggestion.suggested) !== plan.travelDate }
-                                : { availableFrom: clock(suggestion.suggested) },
-                            note: 'The suggested time is filled in. It counts only when you save.',
+                            member: me,
+                            proposal: {
+                              ...basis,
+                              values:
+                                suggestion.change === 'HOME_LATER'
+                                  ? { homeBy: clock(suggestion.suggested), homeByNextDay: dateOf(suggestion.suggested) !== plan.travelDate }
+                                  : { availableFrom: clock(suggestion.suggested) },
+                              note: 'The suggested time is filled in. It counts only when you save.',
+                            },
                           })
                       : undefined
                   }
@@ -400,18 +444,26 @@ function NoMeeting({ plan, group }: Calculated) {
             </ul>
           </>
         ) : plan.outcome === 'DATE_NOT_COVERED' ? null : (
-          <p>No single change of up to 30 minutes, for any one of you, would be enough. A larger change or a different day might work.</p>
+          <p>
+            We tried an earlier start or a later deadline for one of you at a time, by up to 30 minutes, as far as the travel day, a limit of 24 hours and
+            the timetable allow. None of these was enough{plan.complete ? '' : ', as far as we can see'}. A larger change, changes by several of you or a
+            different day might work.
+          </p>
         )}
         <div className="buttons">
           {host && wholeMinutes >= 1 && plan.outcome === 'TOO_SHORT' && (
             <button
               type="button"
               className="button"
+              disabled={!current}
               onClick={() =>
                 setReview({
-                  kind: 'settings',
-                  proposed: { minimumMinutes: wholeMinutes },
-                  note: `${duration(wholeMinutes * 60)} is the longest that works at the moment. It counts only when you save.`,
+                  member: null,
+                  proposal: {
+                    ...basis,
+                    values: { minimumMinutes: wholeMinutes },
+                    note: `${duration(wholeMinutes * 60)} is the most that works at the moment, in whole minutes. It counts only when you save.`,
+                  },
                 })
               }
             >
@@ -426,18 +478,26 @@ function NoMeeting({ plan, group }: Calculated) {
 
       {closest && (
         <section aria-labelledby="closest-heading">
-          <h2 id="closest-heading">Best available alternative: {closest.station.name}</h2>
+          <h2 id="closest-heading">
+            {closest.durationSeconds > 0 ? 'Best available alternative' : 'Closest to a meeting'}: {closest.station.name}
+          </h2>
           <p>
-            {closest.durationSeconds >= 0
-              ? limitText(closest)
-              : `${namesOf(closest, closest.startSetBy)} can be there from ${clock(closest.start)}, but ${namesOf(closest, closest.endSetBy)} must already leave at ${clock(closest.end)}.`}
+            {closest.durationSeconds > 0
+              ? limitText(closest, plan.travelDate)
+              : closest.durationSeconds === 0
+                ? handover(closest, plan.travelDate)
+                : `${namesOf(closest, closest.startSetBy)} can be there from ${clockOn(closest.start, plan.travelDate)}, but ${namesOf(closest, closest.endSetBy)} must already leave at ${clockOn(closest.end, plan.travelDate)}.`}
           </p>
           <MeetingChart recommendation={closest} group={group} />
         </section>
       )}
 
-      {review?.kind === 'member' && me && <EditMemberDialog member={me} proposed={review.proposed} note={review.note} onClose={() => setReview(null)} />}
-      {review?.kind === 'settings' && <SettingsDialog proposed={review.proposed} note={review.note} onClose={() => setReview(null)} />}
+      {review &&
+        (review.member ? (
+          <EditMemberDialog member={review.member} proposal={review.proposal} onClose={() => setReview(null)} />
+        ) : (
+          <SettingsDialog proposal={review.proposal} onClose={() => setReview(null)} />
+        ))}
     </>
   );
 }
@@ -446,10 +506,11 @@ interface SuggestedChangeProps {
   suggestion: Suggestion;
   name: string;
   travelDate: string;
+  current: boolean;
   onReview: (() => void) | undefined;
 }
 
-function SuggestedChange({ suggestion, name, travelDate, onReview }: SuggestedChangeProps) {
+function SuggestedChange({ suggestion, name, travelDate, current, onReview }: SuggestedChangeProps) {
   const later = suggestion.change === 'HOME_LATER';
   return (
     <li>
@@ -458,10 +519,10 @@ function SuggestedChange({ suggestion, name, travelDate, onReview }: SuggestedCh
         {clockOn(suggestion.original, travelDate)}
       </p>
       <p className="suggestion-result">
-        Result: {duration(suggestion.durationSeconds)} together at {suggestion.station.name}, {clock(suggestion.start)} to {clockOn(suggestion.end, travelDate)}.
+        Result: {duration(suggestion.durationSeconds)} together at {suggestion.station.name}, {clockOn(suggestion.start, travelDate)} to {clockOn(suggestion.end, travelDate)}.
       </p>
       {onReview ? (
-        <button type="button" className="button primary" onClick={onReview}>
+        <button type="button" className="button primary" disabled={!current} onClick={onReview}>
           Review this change
         </button>
       ) : (

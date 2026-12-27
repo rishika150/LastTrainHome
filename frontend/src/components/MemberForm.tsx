@@ -135,10 +135,12 @@ interface FormProps {
   submitLabel: string;
   onSubmit: (member: MemberDetails) => Promise<void>;
   intro?: ReactNode;
+  /** What has to be decided before this can be saved, given what was entered so far. */
+  conflict?: ((entered: MemberDetails) => ReactNode) | undefined;
 }
 
 /** Keeps what the person entered when saving fails, so they can correct it or try again. */
-export function MemberForm({ initial, travelDate, submitLabel, onSubmit, intro }: FormProps) {
+export function MemberForm({ initial, travelDate, submitLabel, onSubmit, intro, conflict }: FormProps) {
   const [member, setMember] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const { busy, error, run } = useSubmit();
@@ -148,6 +150,7 @@ export function MemberForm({ initial, travelDate, submitLabel, onSubmit, intro }
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (conflict) return;
         const found = memberErrors(member);
         setErrors(found);
         if (Object.keys(found).length > 0) focusFirstError(event.currentTarget);
@@ -155,9 +158,9 @@ export function MemberForm({ initial, travelDate, submitLabel, onSubmit, intro }
       }}
     >
       {intro}
-      {error !== null && <Notice kind="error">{messageFor(error)}</Notice>}
+      {conflict && !busy ? conflict(member) : error !== null && <Notice kind="error">{messageFor(error)}</Notice>}
       <MemberFields member={member} travelDate={travelDate} errors={errors} onChange={setMember} />
-      <button type="submit" className="button primary" disabled={busy}>
+      <button type="submit" className="button primary" disabled={busy || conflict !== undefined}>
         {busy ? 'Saving…' : submitLabel}
       </button>
     </form>

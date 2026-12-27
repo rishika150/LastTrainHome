@@ -96,3 +96,14 @@ export async function expectNoSidewaysScroll(page: Page) {
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(extra, 'pixels that the page is wider than the screen').toBeLessThanOrEqual(0);
 }
+
+/** What happens when someone returns to a tab: it reads the group again. */
+export async function returnToTab(page: Page) {
+  const read = page.waitForResponse((response) => /\/api\/groups\/[^/]+$/.test(response.url()) && response.request().method() === 'GET');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await read;
+}
+
+export async function readGroup(page: Page, groupId: string): Promise<Group> {
+  return (await (await page.request.get(`/api/groups/${groupId}`)).json()) as Group;
+}

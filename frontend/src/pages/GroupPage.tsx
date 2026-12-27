@@ -17,7 +17,16 @@ import { usePlan } from './PlanLayout';
 
 const MOST_MEMBERS = 8;
 
-type OpenDialog = 'edit' | 'late' | 'join' | 'settings' | 'close' | 'leave' | { remove: Member };
+type OpenDialog = 'join' | 'settings' | 'close' | 'leave' | { edit: Member } | { late: Member } | { remove: Member };
+
+/**
+ * Closing a plan, or removing someone by their ID, means the same whatever else has changed. So it can be
+ * repeated with the latest revision, and overwrites nothing.
+ */
+const REPEATABLE = { about: () => null };
+
+const isAbout = <K extends string>(dialog: OpenDialog | null, kind: K): dialog is Extract<OpenDialog, Record<K, Member>> =>
+  typeof dialog === 'object' && dialog !== null && kind in dialog;
 
 export function GroupPage() {
   const { group, calculated, outdated, refresh, change } = usePlan();
@@ -90,10 +99,10 @@ export function GroupPage() {
                       !group.closed &&
                       (member.id === me?.id ? (
                         <>
-                          <button type="button" className="button small" onClick={() => setDialog('edit')}>
+                          <button type="button" className="button small" onClick={() => setDialog({ edit: member })}>
                             <Pencil aria-hidden /> Edit
                           </button>
-                          <button type="button" className="button small" onClick={() => setDialog('late')}>
+                          <button type="button" className="button small" onClick={() => setDialog({ late: member })}>
                             <Clock3 aria-hidden /> Running late
                           </button>
                           <button type="button" className="button small quiet" onClick={() => setDialog('leave')}>
@@ -157,8 +166,8 @@ export function GroupPage() {
         </div>
       </div>
 
-      {dialog === 'edit' && me && <EditMemberDialog member={me} onClose={close} />}
-      {dialog === 'late' && me && <RunningLateDialog member={me} onClose={close} />}
+      {isAbout(dialog, 'edit') && <EditMemberDialog member={dialog.edit} onClose={close} />}
+      {isAbout(dialog, 'late') && <RunningLateDialog member={dialog.late} onClose={close} />}
       {dialog === 'join' && <JoinAsHostDialog onClose={close} />}
       {dialog === 'settings' && <SettingsDialog onClose={close} />}
       {dialog === 'close' && (
@@ -166,7 +175,7 @@ export function GroupPage() {
           title="Close this plan?"
           text="Nobody will be able to join or change anything afterwards, and it cannot be opened again. Everyone can still see the meeting and their journeys."
           confirm="Close plan"
-          onConfirm={() => change((current) => api.close(current.id, current.revision))}
+          onConfirm={() => change((current) => api.close(current.id, current.revision), REPEATABLE)}
           onClose={close}
         />
       )}
@@ -181,25 +190,25 @@ export function GroupPage() {
           confirm="Leave plan"
           onConfirm={async () => {
             if (host) {
-              await change((current) => api.removeMember(current.id, me.id, current.revision));
+              await change((current) => api.removeMember(current.id, me.id, current.revision), REPEATABLE);
               return;
             }
             await change(async (current) => {
               await api.removeMember(current.id, me.id, current.revision);
               return current;
-            });
+            }, REPEATABLE);
             forgetPlan(group.id);
             await navigate('/');
           }}
           onClose={close}
         />
       )}
-      {dialog !== null && typeof dialog === 'object' && (
+      {isAbout(dialog, 'remove') && (
         <ConfirmDialog
           title={`Remove ${dialog.remove.name}?`}
           text="Their details are deleted and they lose access. They can join again with the invitation link, unless you make a new one."
           confirm="Remove"
-          onConfirm={() => change((current) => api.removeMember(current.id, dialog.remove.id, current.revision))}
+          onConfirm={() => change((current) => api.removeMember(current.id, dialog.remove.id, current.revision), REPEATABLE)}
           onClose={close}
         />
       )}

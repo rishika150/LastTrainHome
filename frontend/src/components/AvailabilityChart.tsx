@@ -1,5 +1,5 @@
 import type { Member } from '../api/types';
-import { deadline, deadlineMinute, hourMarks, markShift, startMinute, timeOf } from '../lib/time';
+import { addDays, deadline, deadlineMinute, formatShortDate, hourMarks, markShift, startMinute, timeOf } from '../lib/time';
 
 interface Props {
   members: Member[];
@@ -20,7 +20,7 @@ export function AvailabilityChart({ members, travelDate, you }: Props) {
     <figure className="availability">
       <figcaption>
         {members.length > 1 && overlapEnd > overlapStart
-          ? `Everyone is out between ${timeOf(overlapStart)} and ${timeOf(overlapEnd)}. Journeys have to fit in as well.`
+          ? `Everyone is out between ${timeOf(overlapStart)} and ${timeOf(overlapEnd)}${overlapEnd >= 24 * 60 ? ` (${formatShortDate(addDays(travelDate, 1))})` : ''}. Journeys have to fit in as well.`
           : members.length > 1
             ? 'There is no time when everyone is out.'
             : 'The time between leaving and reaching the home station.'}
