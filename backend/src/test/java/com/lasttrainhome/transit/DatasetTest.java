@@ -9,6 +9,7 @@ import com.lasttrainhome.transit.DatasetSettings.Mode;
 import com.lasttrainhome.transit.ImportException.Reason;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,7 +19,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -68,6 +72,70 @@ class DatasetTest {
         feed.replace("stops.txt", "Harbour", "Harbor");
 
         assertFalse(before.equals(read(ImportLimits.DEFAULT).dataset().checksum()));
+    }
+
+    @Test
+    void theVersionDependsOnTheDataAndItsSettingsButNotOnWhenItWasImported() throws IOException {
+        Path file = feed.write();
+        DatasetInfo dataset = new GtfsReader(TestFeed.SIMULATION).read(file).dataset();
+        DatasetInfo later = new GtfsReader(TestFeed.SIMULATION, ImportLimits.DEFAULT, clock()).read(file).dataset();
+        assertFalse(dataset.importedAt().equals(later.importedAt()));
+        assertEquals(dataset.version(), later.version());
+
+        DatasetSettings longerWalks = DatasetSettings.simulation("Test", "Written in a test", 240);
+        assertFalse(dataset.version().equals(new GtfsReader(longerWalks).read(file).dataset().version()));
+        feed.replace("stops.txt", "Harbour", "Harbor");
+        assertFalse(dataset.version().equals(new GtfsReader(TestFeed.SIMULATION).read(feed.write()).dataset().version()));
+    }
+
+    /** Java orders an unmodifiable map differently in each run, so only a fixed value can show that it is ignored. */
+    @Test
+    void theVersionIsTheSameInEveryRun() {
+        Map<String, Integer> times = new HashMap<>();
+        for (int i = 0; i < 20; i++) {
+            times.put("S" + i, i);
+        }
+        DatasetInfo dataset = new DatasetInfo(DatasetSettings.scheduled("Real", "Operator", "Permission", times),
+                Optional.empty(), "checksum", LocalDate.EPOCH, LocalDate.EPOCH, NOW, List.of());
+
+        assertEquals("c8fd0db989783c19", dataset.version());
+    }
+
+    /** Every list, set and map inside a snapshot must refuse changes, however deeply it is nested. */
+    @Test
+    void nothingInsideASnapshotCanBeChanged() throws IOException {
+        feed.put("calendar_dates.txt", "service_id,date,exception_type\nDAILY,20270116,2\nDAILY,20280101,1\n");
+        List<Object> collections = new ArrayList<>();
+        collect(new GtfsReader(TestFeed.SIMULATION).read(feed.write()), collections);
+
+        assertTrue(collections.size() > 10, "found only " + collections.size());
+        for (Object collection : collections) {
+            assertThrows(UnsupportedOperationException.class, () -> {
+                if (collection instanceof Map<?, ?> map) {
+                    map.clear();
+                } else {
+                    ((Collection<?>) collection).clear();
+                }
+            }, collection.toString());
+        }
+    }
+
+    @Test
+    void changingTheOriginalCollectionsDoesNotChangeASnapshot() throws IOException {
+        Timetable source = new GtfsReader(TestFeed.SIMULATION).read(feed.write()).timetable();
+        List<Station> stations = new ArrayList<>(source.stations());
+        List<Service> services = new ArrayList<>(source.services());
+        List<Trip> trips = new ArrayList<>(source.trips());
+        Map<String, Map<String, TransferRules.Walk>> walks = new HashMap<>();
+        source.transfers().walks().forEach((from, to) -> walks.put(from, new HashMap<>(to)));
+        Timetable copy = new Timetable(stations, services, trips, new TransferRules(walks), source.feedInfo());
+
+        stations.clear();
+        services.clear();
+        trips.clear();
+        walks.values().forEach(Map::clear);
+        walks.clear();
+        assertEquals(source, copy);
     }
 
     @Test
@@ -296,6 +364,27 @@ class DatasetTest {
 
         ImportException problem = assertThrows(ImportException.class, () -> new GtfsReader(TestFeed.SIMULATION).read(file));
         assertEquals("agency.txt appears more than once in the archive", problem.getMessage());
+    }
+
+    /** Finds the collections in a record, in its components and in the elements of its collections. */
+    private static void collect(Object value, List<Object> found) {
+        if (value instanceof Map<?, ?> map) {
+            found.add(map);
+            map.values().forEach(element -> collect(element, found));
+        } else if (value instanceof Collection<?> elements) {
+            found.add(elements);
+            elements.forEach(element -> collect(element, found));
+        } else if (value instanceof Record) {
+            assertFalse(Arrays.stream(value.getClass().getRecordComponents()).anyMatch(each -> each.getType().isArray()));
+            for (RecordComponent component : value.getClass().getRecordComponents()) {
+                try {
+                    component.getAccessor().setAccessible(true);
+                    collect(component.getAccessor().invoke(value), found);
+                } catch (ReflectiveOperationException problem) {
+                    throw new AssertionError(problem);
+                }
+            }
+        }
     }
 
     private interface FileChange {

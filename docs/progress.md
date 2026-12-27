@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** Stage 2D-1 is complete. Stage 2D-2 has not started.
+**Current state:** Stage 2 is complete. Stage 3 has not started.
 
 | Stage | Status |
 |---|---|
@@ -11,14 +11,32 @@
 | 2C-1 · Transfer rules and graph | Complete, 27 December 2026 |
 | 2C-2 · Journey reconstruction and planner | Complete, 27 December 2026 |
 | 2D-1 · Import validation and dataset identity | Complete, 27 December 2026 |
-| 2D-2 · Snapshot publication and concurrency | Not started |
+| 2D-2 · Snapshot publication and concurrency | Complete, 27 December 2026 |
 | 3 to 7 | Not started |
+
+## Stage 2D-2 evidence
+
+`TimetableStore` replaces the timetable in one step, and each request keeps the version it started with. [data-import.md](data-import.md) explains how.
+
+235 tests ran and passed. The concurrency tests use latches and barriers, so the operations overlap every time. In one of them, six requests are stopped halfway through planning while the timetable is replaced, ten times over.
+
+One-off checks, not kept in the project:
+
+- Seven threads made 28,000 plans while another thread made 954 replacements by real imports. Every result matched the one expected for its version, and 5,081 plans overlapped a replacement.
+- The seven concurrency tests passed 100 times each.
+- A snapshot with 125,000 stop times took 10.9 MB of memory. An old one was garbage collected while a result made from it was still held.
+- The tests failed for eight deliberate faults, such as a request that reads the store again partway through. The eighth, a version that depends on map order, was missed at first, so a fixed expected value was added.
+
+Current limits:
+
+- A refused refresh is not queued. The caller must try again.
+- The timetable in use is not saved, so it must be imported again when the application starts.
 
 ## Stage 2D-1 evidence
 
 Imports stop at the first problem and say where it is. Only a dataset marked as a simulation can use assumed walking times, and every result carries its dataset. [data-import.md](data-import.md) gives the rules.
 
-224 tests ran and passed, including the unchanged Park and Lake results.
+224 tests ran and passed at the end of the stage, including the unchanged Park and Lake results.
 
 One-off checks, not kept in the project:
 
@@ -177,6 +195,6 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 
 ## Next action
 
-Stage 2D-2: keep the current timetable in one place, replace it in a single step only after a successful import, and test this with several threads.
+Stage 3: the group optimiser. It adds the fairness tie-break, the best three stations, the reported shortfall, suggested changes and missed-connection checks.
 
 When results are displayed, the dataset label, assumed walks and incomplete coverage must be shown.

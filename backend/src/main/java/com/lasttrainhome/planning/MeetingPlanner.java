@@ -12,7 +12,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-/** Finds stations where everyone can meet for long enough and still get home. */
+/**
+ * Finds stations where everyone can meet for long enough and still get home.
+ *
+ * <p>A planner uses the snapshot it was given for every search and journey, whatever happens to the
+ * timetable store meanwhile. Create one for each request from the store's current snapshot.
+ */
 public final class MeetingPlanner {
 
     private static final Comparator<Overlap> LONGEST_FIRST =

@@ -50,3 +50,23 @@ A real timetable that relies on assumed walking times is a simulation. Settings 
 `SCHEDULED` records a person's decision that the source, permission and walking times were checked. The code cannot confirm that.
 
 Every result carries its dataset: the settings, feed version, SHA-256 of the archive, covered dates, import time and notes.
+
+A short version name identifies the data and its settings together. Importing the same archive again gives the same version. Changing the walking time gives a different one, because the answers can differ.
+
+## Replacing the timetable
+
+`TimetableStore` holds the timetable in use. A refresh imports a new snapshot completely and then replaces the old one in a single step.
+
+| Time | Request A | Refresh | Request B |
+|---|---|---|---|
+| 1 | Takes version 1 | | |
+| 2 | Searches version 1 | Imports version 2 | |
+| 3 | Searches version 1 | Makes version 2 current | |
+| 4 | Returns a version 1 result | | Takes version 2 |
+
+- Each request creates a planner from the store's current snapshot. The planner has no access to the store, so one result cannot mix two versions.
+- If an import fails, the timetable in use does not change.
+- Only one refresh runs at a time. Another is refused at once, so an older import cannot replace a newer one.
+- Snapshots never change, so requests share them without locks. An old one can be garbage collected when the last request using it ends. Results do not hold on to it.
+
+A cache would need the version, travel date and buffer in its key. Nothing is cached at present, and each request builds its own graph.

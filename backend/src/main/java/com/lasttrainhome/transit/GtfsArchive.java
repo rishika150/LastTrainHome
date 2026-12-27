@@ -119,7 +119,7 @@ final class GtfsArchive implements AutoCloseable {
         return input.readNBytes((int) Math.min(Integer.MAX_VALUE - 8, limit + 1));
     }
 
-    private static String sha256(byte[] content) {
+    static String sha256(byte[] content) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
         } catch (NoSuchAlgorithmException impossible) {
