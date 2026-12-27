@@ -1,0 +1,181 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Outlet, useParams } from 'react-router';
+import { api, ApiError } from '../api/client';
+import type { Group, Plan } from '../api/types';
+import { forgetPlan, rememberPlan } from '../lib/recentPlans';
+import { PlanProblem } from './MessagePages';
+
+/** A calculated plan, with the group exactly as it was when the calculation started. */
+export interface Calculated {
+  plan: Plan;
+  group: Group;
+}
+
+interface PlanContext {
+  group: Group;
+  calculated: Calculated | null;
+  /** Whether the group has changed since the plan was calculated. */
+  outdated: boolean;
+  calculating: boolean;
+  calculationError: unknown;
+  calculate: () => void;
+  refresh: () => Promise<void>;
+  /** Runs a change to the group and keeps its answer. If someone else was faster, the latest group is loaded. */
+  change: (action: (group: Group) => Promise<Group | undefined>) => Promise<void>;
+}
+
+const Context = createContext<PlanContext | null>(null);
+
+export function usePlan(): PlanContext {
+  const context = useContext(Context);
+  if (!context) throw new Error('usePlan needs a PlanLayout');
+  return context;
+}
+
+/** These mean that the group is out of reach, whatever the person was doing. */
+const ENDINGS = ['NO_ACCESS', 'GROUP_EXPIRED'];
+const isEnding = (error: unknown) => error instanceof ApiError && ENDINGS.includes(error.code);
+
+export function PlanLayout() {
+  const { groupId = '' } = useParams();
+  return <LoadedPlan key={groupId} groupId={groupId} />;
+}
+
+function LoadedPlan({ groupId }: { groupId: string }) {
+  const [group, setGroup] = useState<Group | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [calculated, setCalculated] = useState<Calculated | null>(null);
+  const [calculation, setCalculation] = useState<{ busy: boolean; error: unknown }>({ busy: false, error: null });
+  /** The calculation whose answer is wanted. Answers to earlier ones are ignored. */
+  const running = useRef<AbortController | null>(null);
+
+  /** Answers can arrive in another order than their requests, so an older revision never replaces a newer one. */
+  const accept = useCallback((next: Group) => {
+    setGroup((current) => (current && current.revision > next.revision ? current : next));
+    setError(null);
+    rememberPlan(next);
+  }, []);
+
+  const fail = useCallback(
+    (problem: unknown) => {
+      if (isEnding(problem)) forgetPlan(groupId);
+      setError(problem);
+    },
+    [groupId],
+  );
+
+  const load = useCallback(
+    (signal?: AbortSignal) => api.readGroup(groupId, signal).then(accept),
+    [groupId, accept],
+  );
+
+  useEffect(() => {
+    const abort = new AbortController();
+    load(abort.signal).catch((problem: unknown) => {
+      if (!abort.signal.aborted) fail(problem);
+    });
+    // People often switch to a chat and back, so this is the moment when others' changes are of interest.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        load(abort.signal).catch((problem: unknown) => {
+          if (isEnding(problem)) fail(problem);
+        });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      abort.abort();
+      running.current?.abort();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [load, fail]);
+
+  const refresh = useCallback(async () => {
+    try {
+      await load();
+    } catch (problem) {
+      if (isEnding(problem)) fail(problem);
+      throw problem;
+    }
+  }, [load, fail]);
+
+  const change = useCallback(
+    async (action: (group: Group) => Promise<Group | undefined>) => {
+      if (!group) return;
+      try {
+        const changed = await action(group);
+        if (changed) accept(changed);
+        else await load();
+      } catch (problem) {
+        if (isEnding(problem)) fail(problem);
+        else if (problem instanceof ApiError && ['STALE_REVISION', 'GROUP_CLOSED', 'MEMBER_NOT_FOUND'].includes(problem.code)) {
+          await load().catch(() => undefined);
+        }
+        throw problem;
+      }
+    },
+    [group, accept, load, fail],
+  );
+
+  const calculate = useCallback(() => {
+    running.current?.abort();
+    const abort = new AbortController();
+    running.current = abort;
+    setCalculation({ busy: true, error: null });
+
+    async function run() {
+      for (let attempt = 1; ; attempt++) {
+        const current = await api.readGroup(groupId, abort.signal);
+        accept(current);
+        try {
+          const plan = await api.plan(groupId, abort.signal);
+          if (plan.revision === current.revision) return { plan, group: current };
+        } catch (problem) {
+          if (!(problem instanceof ApiError && problem.code === 'STALE_REVISION')) throw problem;
+        }
+        // Someone changed the group meanwhile. A few new attempts are normal, but not an endless number.
+        if (attempt === 3) throw new ApiError(409, 'BUSY_GROUP', 'People are changing this plan at the moment. Try again when they have finished.');
+      }
+    }
+    run()
+      .then((result) => {
+        if (abort.signal.aborted) return;
+        setCalculated(result);
+        setCalculation({ busy: false, error: null });
+      })
+      .catch((problem: unknown) => {
+        if (abort.signal.aborted) return;
+        if (isEnding(problem)) fail(problem);
+        setCalculation({ busy: false, error: problem });
+      });
+  }, [groupId, accept, fail]);
+
+  if (error !== null) {
+    return (
+      <PlanProblem
+        error={error}
+        onRetry={() => {
+          setError(null);
+          load().catch(fail);
+        }}
+      />
+    );
+  }
+  if (!group) return <p className="loading" role="status">Loading the plan…</p>;
+  return (
+    <Context
+      value={{
+        group,
+        calculated,
+        outdated: calculated !== null && calculated.plan.revision !== group.revision,
+        calculating: calculation.busy,
+        calculationError: calculation.error,
+        calculate,
+        refresh,
+        change,
+      }}
+    >
+      <Outlet />
+    </Context>
+  );
+}

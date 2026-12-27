@@ -1,0 +1,428 @@
+import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { ApiError } from '../api/client';
+import { messageFor } from '../api/messages';
+import type { Itinerary, MemberDetails, Plan, Recommendation, Settings, Suggestion } from '../api/types';
+import { EditMemberDialog, SettingsDialog } from '../components/GroupDialogs';
+import { LineChip } from '../components/LineChip';
+import { MeetingChart } from '../components/MeetingChart';
+import { Notice } from '../components/Notice';
+import { SchematicMap } from '../components/SchematicMap';
+import { changesText, names, namesOf, whyBefore } from '../lib/explain';
+import { clock, clockOn, dateOf, duration, formatDate } from '../lib/time';
+import { type Calculated, usePlan } from './PlanLayout';
+
+/** Starts a calculation when a page needs a result and there is none yet, for example after reloading. */
+export function useCalculatedPlan() {
+  const context = usePlan();
+  const { calculated, calculating, calculationError, calculate, group } = context;
+  const enough = group.members.length >= 2;
+  useEffect(() => {
+    if (enough && !calculated && !calculating && calculationError === null) calculate();
+  }, [enough, calculated, calculating, calculationError, calculate]);
+  return context;
+}
+
+export function ResultsPage() {
+  const { group, calculated, outdated, calculating, calculationError, calculate } = useCalculatedPlan();
+  useEffect(() => {
+    document.title = 'Where to meet · Last Train Home';
+  }, []);
+
+  return (
+    <div className="results-page">
+      <div className="results-nav">
+        <Link to=".." relative="path" className="back">
+          <ArrowLeft aria-hidden /> The group
+        </Link>
+        {calculated && (
+          <button type="button" className="button" disabled={calculating} onClick={calculate}>
+            <RefreshCw aria-hidden className={calculating ? 'spinning' : undefined} /> {calculating ? 'Working it out…' : 'Work it out again'}
+          </button>
+        )}
+      </div>
+
+      {calculationError !== null && <CalculationProblem error={calculationError} onRetry={calculate} />}
+      {outdated && !calculating && (
+        <Notice
+          kind="warning"
+          title="This result is out of date"
+          action={
+            <button type="button" className="button primary" onClick={calculate}>
+              Work it out again
+            </button>
+          }
+        >
+          <p>Someone has changed the plan since, so the meeting and trains below may no longer fit.</p>
+        </Notice>
+      )}
+
+      {group.members.length < 2 && !calculated ? (
+        <Notice kind="info" title="Not enough people yet">
+          <p>At least two people have to join before a meeting can be planned.</p>
+        </Notice>
+      ) : calculated ? (
+        <div className={outdated || calculating ? 'result old' : 'result'} aria-busy={calculating}>
+          <Result {...calculated} />
+        </div>
+      ) : (
+        calculating && <Calculating people={group.members.length} />
+      )}
+    </div>
+  );
+}
+
+const Calculating = ({ people }: { people: number }) => (
+  <div className="calculating" role="status">
+    <svg viewBox="0 0 220 60" aria-hidden>
+      <path d="M8 12h60l36 18h108" />
+      <path d="M8 48h60l36-18h108" />
+      <circle cx="104" cy="30" r="9" />
+    </svg>
+    <p>Comparing every station for {people} people, there and back…</p>
+  </div>
+);
+
+export function CalculationProblem({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const code = error instanceof ApiError ? error.code : '';
+  const wait = code === 'TOO_MANY_REQUESTS' || code === 'PLANNER_BUSY';
+  return (
+    <Notice
+      kind={wait ? 'warning' : 'error'}
+      title={wait ? 'Please wait a moment' : 'The meeting could not be worked out'}
+      action={
+        code === 'STATION_NOT_IN_TIMETABLE' || code === 'TOO_FEW_MEMBERS' ? (
+          <Link to=".." relative="path" className="button">
+            Go to the group
+          </Link>
+        ) : (
+          <button type="button" className="button" onClick={onRetry}>
+            Try again
+          </button>
+        )
+      }
+    >
+      <p>{messageFor(error)}</p>
+    </Notice>
+  );
+}
+
+function Result({ plan, group }: Calculated) {
+  const [search, setSearch] = useSearchParams();
+  const selected = plan.recommendations.find((each) => each.station.id === search.get('station')) ?? plan.recommendations[0];
+  const incomplete = !plan.complete && (
+    <Notice kind="warning" title="Part of the time is not covered">
+      <p>
+        Someone’s time reaches a day without a timetable. What you see here works, but there may be something better that we cannot see.
+      </p>
+    </Notice>
+  );
+  if (!selected) {
+    return (
+      <>
+        {incomplete}
+        <NoMeeting plan={plan} group={group} />
+      </>
+    );
+  }
+
+  const best = selected === plan.recommendations[0];
+  const station = selected.station.name;
+  return (
+    <>
+      {incomplete}
+      <header className="verdict">
+        <p className="verdict-rank">{best ? 'Best place to meet' : `Choice ${selected.rank} of ${plan.recommendations.length}`}</p>
+        <h1>
+          {station}, {clock(selected.start)} to {clockOn(selected.end, plan.travelDate)}
+        </h1>
+        <p className="lead">
+          {duration(selected.durationSeconds)} together on {formatDate(plan.travelDate)}. Leave by {clock(selected.end)} so everyone can get home.
+        </p>
+      </header>
+
+      <Choices plan={plan} selected={selected} onSelect={(id) => setSearch({ station: id }, { replace: true, preventScrollReset: true })} />
+
+      <section aria-labelledby="evening-heading">
+        <h2 id="evening-heading">How the time adds up</h2>
+        <p>{limitText(selected)}</p>
+        <MeetingChart recommendation={selected} group={group} />
+      </section>
+
+      <section aria-labelledby="map-heading">
+        <h2 id="map-heading">How everyone gets there</h2>
+        <SchematicMap key={selected.station.id} itineraries={selected.itineraries} station={selected.station} />
+      </section>
+
+      <section aria-labelledby="journeys-heading">
+        <h2 id="journeys-heading">Everyone’s journeys</h2>
+        {plan.warnings.some((warning) => warning.code === 'ASSUMED_WALKING_TIMES') && plan.dataset.assumedWalkingSeconds !== null && (
+          <p>
+            The timetable gives no walking time for some of these changes. We assume {duration(plan.dataset.assumedWalkingSeconds)} there, and mark
+            those walks in each journey.
+          </p>
+        )}
+        <ul className="journey-cards">
+          {selected.itineraries.map((itinerary) => (
+            <JourneyCard key={itinerary.memberId} itinerary={itinerary} station={selected.station.id} travelDate={plan.travelDate} />
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+function limitText(selected: Recommendation): string {
+  const last = namesOf(selected, selected.startSetBy);
+  const first = namesOf(selected, selected.endSetBy);
+  const several = (ids: string[]) => ids.length > 1;
+  return (
+    `${last} ${several(selected.startSetBy) ? 'arrive' : 'arrives'} last, at ${clock(selected.start)}. ` +
+    `${first} ${several(selected.endSetBy) ? 'have' : 'has'} to leave first, at ${clock(selected.end)}.`
+  );
+}
+
+/** Compares the stations side by side, so it is clear what is gained and lost with each. */
+function Choices({ plan, selected, onSelect }: { plan: Plan; selected: Recommendation; onSelect: (id: string) => void }) {
+  const choices = plan.recommendations;
+  const longest = Math.max(...choices.map((each) => each.durationSeconds));
+  const [first, second] = choices;
+  return (
+    <section className="choices-section" aria-labelledby="choices-heading">
+      <h2 id="choices-heading">{choices.length === 1 ? 'The only station that works' : `The best ${choices.length} stations`}</h2>
+      {first && second ? (
+        <p>
+          {first.station.name} comes first: {whyBefore(first, second)}.
+        </p>
+      ) : (
+        <p>No other station gives everyone the time you asked for.</p>
+      )}
+      <ol className="choice-list">
+        {choices.map((choice) => (
+          <li key={choice.station.id}>
+            <button type="button" aria-pressed={choice === selected} onClick={() => onSelect(choice.station.id)}>
+              <span className="choice-name">
+                <span className="choice-rank">{choice.rank}</span> {choice.station.name}
+              </span>
+              <span className="choice-time">
+                {clock(choice.start)} – {clockOn(choice.end, plan.travelDate)}
+              </span>
+              <span className="choice-bar" aria-hidden>
+                <span style={{ width: `${(choice.durationSeconds / longest) * 100}%` }} />
+              </span>
+              <span className="choice-facts">
+                <span>
+                  <b>{duration(choice.durationSeconds)}</b> together
+                </span>
+                <span>
+                  <b>{duration(choice.longestReservedSeconds)}</b> is the most anyone gives up
+                </span>
+                <span>
+                  <b>{choice.totalChanges === 0 ? 'No changes' : changesText(choice.totalChanges)}</b> {choice.totalChanges === 0 ? 'of train' : 'of train in total'}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="hint">
+        What someone gives up is all of their time that is not at the meeting: travelling, waiting for trains and being home early.
+      </p>
+    </section>
+  );
+}
+
+function JourneyCard({ itinerary, station, travelDate }: { itinerary: Itinerary; station: string; travelDate: string }) {
+  const missed = itinerary.missedConnections.filter((each) => each.fallback === null).length;
+  const row = (label: string, journey: Itinerary['outbound']) => (
+    <div className="journey-row">
+      <span className="journey-label">{label}</span>
+      {journey.rides.length === 0 ? (
+        <span>Already there</span>
+      ) : (
+        <>
+          <span className="journey-times">
+            {clockOn(journey.departure, travelDate)} – {clockOn(journey.arrival, travelDate)}
+          </span>
+          <span className="line-chips">
+            {journey.rides.map((ride) => (
+              <LineChip key={ride.tripId} line={ride.line} />
+            ))}
+          </span>
+          <span className="journey-length">{duration(journey.durationSeconds)}</span>
+        </>
+      )}
+    </div>
+  );
+  return (
+    <li>
+      <h3>{itinerary.name}</h3>
+      {row('There', itinerary.outbound)}
+      {row('Home', itinerary.homeward)}
+      {missed > 0 && <p className="card-warning">If a connection home is missed, there is no later train in time.</p>}
+      <Link to={`${encodeURIComponent(station)}/${itinerary.memberId}`} className="card-link">
+        See {itinerary.name}’s journey <ArrowRight aria-hidden />
+      </Link>
+    </li>
+  );
+}
+
+const REASONS: Record<Exclude<Plan['outcome'], 'FOUND' | 'TOO_SHORT'>, { title: string; text: string }> = {
+  DATE_NOT_COVERED: {
+    title: 'There is no timetable for this day',
+    text: 'So we cannot say anything about it. Choose a day that the timetable covers.',
+  },
+  NO_SERVICE: { title: 'No trains run on this day', text: 'The timetable covers this day and has no service on it. Choose another day.' },
+  UNREACHABLE: {
+    title: 'No station works for everyone',
+    text: 'There is no station that each of you can reach and still get home from in time.',
+  },
+  NO_SHARED_TIME: {
+    title: 'You would just miss each other',
+    text: 'There are stations that each of you can use, but never at the same time.',
+  },
+};
+
+type Review = { kind: 'member'; proposed: Partial<MemberDetails>; note: string } | { kind: 'settings'; proposed: Partial<Settings>; note: string };
+
+function NoMeeting({ plan, group }: Calculated) {
+  const [review, setReview] = useState<Review | null>(null);
+  const latest = usePlan().group;
+  const { closest, shortfallSeconds, blockedBy, suggestions } = plan.noMeeting ?? { closest: null, shortfallSeconds: null, blockedBy: [], suggestions: [] };
+  const host = latest.you.role === 'HOST' && !latest.closed;
+  const me = latest.members.find((member) => member.id === latest.you.memberId);
+  const nameOf = (id: string) => group.members.find((member) => member.id === id)?.name ?? 'Someone';
+  const minimum = duration(group.minimumMinutes * 60);
+  const wholeMinutes = closest ? Math.floor(closest.durationSeconds / 60) : 0;
+
+  let title: string;
+  let text: ReactNode;
+  if (plan.outcome === 'TOO_SHORT' && closest && shortfallSeconds !== null) {
+    title = `You can meet, but not for ${minimum}`;
+    text = (
+      <>
+        The most you can have is <strong>{duration(closest.durationSeconds)}</strong> at {closest.station.name}. That is{' '}
+        <strong>{duration(shortfallSeconds)} too short</strong>.
+      </>
+    );
+  } else {
+    ({ title, text } = REASONS[plan.outcome as keyof typeof REASONS] ?? REASONS.UNREACHABLE);
+  }
+
+  return (
+    <>
+      <header className="verdict no-meeting">
+        <h1>{title}</h1>
+        <p className="lead">{text}</p>
+        {blockedBy.length > 0 && (
+          <p>
+            Without {blockedBy.length === 1 ? nameOf(blockedBy[0] ?? '') : `either ${blockedBy.map(nameOf).join(' or ')}`}, the others would have a station to
+            meet at. Check the stations and times entered there first.
+          </p>
+        )}
+      </header>
+
+      <section aria-labelledby="help-heading">
+        <h2 id="help-heading">What would help</h2>
+        {suggestions.length > 0 ? (
+          <>
+            <p>
+              {suggestions.length === 1 ? 'This small change' : 'Any one of these small changes'} would be enough. We checked this against the timetable, and
+              nothing is changed until someone saves it.
+            </p>
+            <ul className="suggestions">
+              {suggestions.map((suggestion) => (
+                <SuggestedChange
+                  key={suggestion.memberId + suggestion.change}
+                  suggestion={suggestion}
+                  name={nameOf(suggestion.memberId)}
+                  travelDate={plan.travelDate}
+                  onReview={
+                    me?.id === suggestion.memberId && !latest.closed
+                      ? () =>
+                          setReview({
+                            kind: 'member',
+                            proposed:
+                              suggestion.change === 'HOME_LATER'
+                                ? { homeBy: clock(suggestion.suggested), homeByNextDay: dateOf(suggestion.suggested) !== plan.travelDate }
+                                : { availableFrom: clock(suggestion.suggested) },
+                            note: 'The suggested time is filled in. It counts only when you save.',
+                          })
+                      : undefined
+                  }
+                />
+              ))}
+            </ul>
+          </>
+        ) : plan.outcome === 'DATE_NOT_COVERED' ? null : (
+          <p>No single change of up to 30 minutes, for any one of you, would be enough. A larger change or a different day might work.</p>
+        )}
+        <div className="buttons">
+          {host && wholeMinutes >= 1 && plan.outcome === 'TOO_SHORT' && (
+            <button
+              type="button"
+              className="button"
+              onClick={() =>
+                setReview({
+                  kind: 'settings',
+                  proposed: { minimumMinutes: wholeMinutes },
+                  note: `${duration(wholeMinutes * 60)} is the longest that works at the moment. It counts only when you save.`,
+                })
+              }
+            >
+              Accept a shorter meeting
+            </button>
+          )}
+          <Link to=".." relative="path" className="button">
+            Go to the group
+          </Link>
+        </div>
+      </section>
+
+      {closest && (
+        <section aria-labelledby="closest-heading">
+          <h2 id="closest-heading">The closest you can get: {closest.station.name}</h2>
+          <p>
+            {closest.durationSeconds >= 0
+              ? limitText(closest)
+              : `${namesOf(closest, closest.startSetBy)} can be there from ${clock(closest.start)}, but ${namesOf(closest, closest.endSetBy)} must already leave at ${clock(closest.end)}.`}
+          </p>
+          <MeetingChart recommendation={closest} group={group} />
+        </section>
+      )}
+
+      {review?.kind === 'member' && me && <EditMemberDialog member={me} proposed={review.proposed} note={review.note} onClose={() => setReview(null)} />}
+      {review?.kind === 'settings' && <SettingsDialog proposed={review.proposed} note={review.note} onClose={() => setReview(null)} />}
+    </>
+  );
+}
+
+interface SuggestedChangeProps {
+  suggestion: Suggestion;
+  name: string;
+  travelDate: string;
+  onReview: (() => void) | undefined;
+}
+
+function SuggestedChange({ suggestion, name, travelDate, onReview }: SuggestedChangeProps) {
+  const later = suggestion.change === 'HOME_LATER';
+  return (
+    <li>
+      <p>
+        <strong>{name}</strong> {later ? 'can be home' : 'sets off'} at <strong>{clockOn(suggestion.suggested, travelDate)}</strong> instead of{' '}
+        {clockOn(suggestion.original, travelDate)}
+      </p>
+      <p className="suggestion-result">
+        Then you have {duration(suggestion.durationSeconds)} at {suggestion.station.name}, {clock(suggestion.start)} to {clockOn(suggestion.end, travelDate)}.
+      </p>
+      {onReview ? (
+        <button type="button" className="button primary" onClick={onReview}>
+          Review this change
+        </button>
+      ) : (
+        <p className="hint">Only {names([name])} can change this. Ask them to edit their times.</p>
+      )}
+    </li>
+  );
+}

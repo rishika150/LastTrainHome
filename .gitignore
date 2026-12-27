@@ -7,5 +7,9 @@ target/
 node_modules/
 dist/
 
+# Browser test reports
+test-results/
+playwright-report/
+
 # Downloaded transit archives may not be redistributable
 /data/

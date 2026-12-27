@@ -1,0 +1,233 @@
+.group-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem clamp(2rem, 4vw, 3.5rem);
+  margin-top: 2rem;
+}
+
+@media (min-width: 60rem) {
+  .group-columns {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+}
+
+/* On a phone the next step comes before the invitation, and after the people. */
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+}
+
+.section-head h2 {
+  color: var(--ink);
+}
+
+.empty,
+.waiting {
+  color: var(--muted);
+}
+
+.empty {
+  padding-block: 1rem 1.25rem;
+}
+
+.availability {
+  padding: 1rem 1rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+
+.availability figcaption {
+  margin-bottom: 1rem;
+}
+
+.availability .axis {
+  position: relative;
+  height: 1.4rem;
+  margin-left: calc(8.5rem + 0.75rem);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.availability .axis span {
+  position: absolute;
+}
+
+.availability li {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 38px;
+}
+
+.availability .who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.availability .track {
+  position: relative;
+  align-self: stretch;
+  border-left: 1px solid var(--rule);
+  border-right: 1px solid var(--rule);
+}
+
+.availability .bar {
+  position: absolute;
+  top: 50%;
+  height: 10px;
+  translate: 0 -50%;
+  border-radius: 5px;
+  background: var(--ink);
+}
+
+.availability .overlap {
+  position: absolute;
+  inset-block: 0;
+  background: var(--together);
+}
+
+/* The bars say the same, so the written times are for screen readers and phones. */
+.availability .times {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 40rem) {
+  .availability .axis {
+    margin-left: 0;
+  }
+
+  .availability li {
+    grid-template-columns: 1fr auto;
+    row-gap: 0.1rem;
+    padding-block: 0.35rem;
+  }
+
+  .availability .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 24px;
+  }
+
+  .availability .times {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+}
+
+.member-list {
+  margin-block: 0.75rem 1.25rem;
+}
+
+.member-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.member-list h3 {
+  overflow-wrap: anywhere;
+}
+
+.member-list .route svg {
+  margin-inline: 0.4rem;
+}
+
+.limits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 1rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.find {
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fffdf8;
+}
+
+.find p {
+  margin-block: 0.35rem 1rem;
+  color: #d5dbe8;
+}
+
+.find p:last-child {
+  margin-bottom: 0;
+}
+
+.find .button.primary {
+  background: #3fb8ae;
+  border-color: #3fb8ae;
+  color: var(--ink);
+}
+
+.find .button.primary:hover {
+  background: #68cdc4;
+}
+
+.find .button:focus-visible {
+  outline-color: #f0a93b;
+}
+
+.invite p {
+  margin-block: 0.35rem 0.75rem;
+  color: var(--muted);
+}
+
+.copy {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.copy input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.copy .button {
+  flex: none;
+}
+
+.about-plan .button {
+  margin: 0.4rem 0 0 -0.7rem;
+}
+
+/* Lines up the words of a button without a border with the text above it. */
+@media (max-width: 40rem) {
+  .member-actions .quiet:first-child {
+    margin-left: -0.7rem;
+  }
+}

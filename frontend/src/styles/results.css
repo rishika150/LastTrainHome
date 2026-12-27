@@ -1,0 +1,521 @@
+.results-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.result {
+  transition: opacity 0.2s;
+}
+
+.result.old {
+  opacity: 0.55;
+}
+
+.result > section {
+  margin-top: 2.75rem;
+}
+
+.result > section > h2 {
+  margin-bottom: 0.9rem;
+  font-size: 1.4rem;
+}
+
+.result > section > h2 + p {
+  margin-block: -0.6rem 1.1rem;
+  max-width: 70ch;
+}
+
+.verdict {
+  padding-left: 1.1rem;
+  border-left: 6px solid var(--teal);
+}
+
+.verdict.no-meeting {
+  border-color: #c27c0e;
+}
+
+.verdict-rank {
+  font-weight: 650;
+  color: var(--teal);
+}
+
+.verdict .lead {
+  margin-top: 0.6rem;
+}
+
+.no-meeting p:not(.lead) {
+  margin-top: 0.75rem;
+  max-width: 70ch;
+}
+
+.choice-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+@media (min-width: 48rem) {
+  .choice-list {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+}
+
+.choice-list button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.3rem 1rem;
+  width: 100%;
+  height: 100%;
+  align-content: start;
+  padding: 1rem;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice-list button:hover {
+  border-color: var(--ink);
+}
+
+.choice-list button[aria-pressed='true'] {
+  border-color: var(--teal);
+  box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+
+.choice-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.choice-rank {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 0.3rem;
+  padding-top: 0.12em;
+  border-radius: 50%;
+  background: var(--sunken);
+  font-size: 0.95rem;
+}
+
+[aria-pressed='true'] .choice-rank {
+  background: var(--teal);
+  color: #fff;
+}
+
+.choice-time {
+  align-self: center;
+  color: var(--muted);
+}
+
+.choice-bar {
+  grid-column: 1 / -1;
+  height: 10px;
+  margin-block: 0.35rem;
+  border-radius: 5px;
+  background: var(--sunken);
+}
+
+.choice-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--together);
+  box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+
+.choice-facts {
+  grid-column: 1 / -1;
+  display: grid;
+  color: var(--muted);
+}
+
+.choice-facts b {
+  color: var(--ink);
+}
+
+/* The evening chart */
+.meeting-chart {
+  --names: 9.5rem;
+  /* The marker for a deadline stands beside its time, so the last one needs room. */
+  padding: 1rem 2.4rem 1rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.meeting-chart .chart-head,
+.meeting-chart > .axis {
+  margin-left: calc(var(--names) + 0.75rem);
+}
+
+.meeting-chart .plot {
+  position: relative;
+  display: block;
+}
+
+.meeting-chart .chart-head .plot {
+  height: 1.9rem;
+}
+
+.together-label {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.3rem;
+  padding-block: 0.25rem 0.1rem;
+  border-radius: 4px 4px 0 0;
+  background: var(--teal);
+  color: #fff;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.meeting-chart > ul:not(.legend) > li {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.meeting-chart .who {
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.meeting-chart .who small {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--teal);
+}
+
+.meeting-chart li .plot {
+  height: 56px;
+}
+
+.meeting-chart .together {
+  position: absolute;
+  inset-block: 0;
+  background: var(--together);
+  border-inline: 1.5px solid var(--teal);
+}
+
+.meeting-chart .window,
+.meeting-chart .stay,
+.meeting-chart .train {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.meeting-chart .window {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #8d8672 0 3px, transparent 3px 7px);
+}
+
+.meeting-chart .stay {
+  height: 6px;
+  background: var(--ink);
+}
+
+.meeting-chart .train {
+  height: 16px;
+  min-width: 4px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+.meeting-chart .deadline {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  border-left: 2px solid var(--ink);
+  color: var(--ink);
+}
+
+.meeting-chart > .axis {
+  margin-top: 0.35rem;
+  height: 1.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.meeting-chart > .axis span {
+  position: absolute;
+}
+
+.meeting-chart .legend {
+  margin-top: 0.6rem;
+}
+
+.key-train {
+  background: linear-gradient(90deg, #c2413b 50%, #2c5f9e 50%);
+}
+
+.key-stay {
+  background: var(--ink);
+}
+
+.legend .key-together {
+  height: 16px;
+  border: 1.5px solid var(--teal);
+  border-radius: 2px;
+  background: var(--together);
+}
+
+@media (max-width: 40rem) {
+  .meeting-chart {
+    padding-inline: 0.85rem 2.2rem;
+  }
+
+  .meeting-chart .chart-head,
+  .meeting-chart > .axis {
+    margin-left: 0;
+  }
+
+  .meeting-chart > ul:not(.legend) > li {
+    grid-template-columns: 1fr;
+  }
+
+  .meeting-chart .who {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.5rem;
+  }
+
+  .meeting-chart li .plot {
+    height: 34px;
+  }
+}
+
+/* The map */
+.schematic {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.schematic-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.schematic-view {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.schematic-view svg {
+  display: block;
+  margin-inline: auto;
+}
+
+.schematic text {
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+}
+
+.schematic .line-name {
+  font-size: 12.5px;
+}
+
+.schematic .people {
+  font-size: 13px;
+  font-weight: 500;
+  fill: var(--muted);
+}
+
+.schematic rect {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 3.5;
+}
+
+.schematic .node-stop rect {
+  stroke: none;
+}
+
+.schematic .node-stop text {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.schematic .node-meeting rect {
+  fill: var(--teal);
+}
+
+.schematic .node-meeting text:not(.people) {
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.schematic .faded {
+  opacity: 0.22;
+}
+
+.schematic figcaption {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.schematic figcaption .hint {
+  margin-top: 0.35rem;
+}
+
+.legend .key-meeting {
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--teal);
+}
+
+/* Everyone's journeys */
+.journey-cards {
+  display: grid;
+  gap: 0 3rem;
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 60rem) {
+  .journey-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.journey-cards > li {
+  padding-block: 1rem 0.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.journey-row {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr) auto;
+  gap: 0.1rem 0.5rem;
+  padding-block: 0.4rem;
+}
+
+.journey-label {
+  color: var(--muted);
+}
+
+.journey-times {
+  font-weight: 650;
+}
+
+.line-chips {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.journey-length {
+  color: var(--muted);
+}
+
+.card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.card-warning {
+  color: var(--amber);
+  font-size: 0.95rem;
+}
+
+.suggestions {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (min-width: 48rem) {
+  .suggestions {
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  }
+}
+
+.suggestions li {
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--rule);
+  border-left: 5px solid var(--teal);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.suggestions .suggestion-result {
+  margin-block: 0.25rem 0.75rem;
+  color: var(--muted);
+}
+
+.calculating {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding-block: 4rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.calculating svg {
+  width: 13rem;
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.calculating path {
+  stroke-dasharray: 12 10;
+  animation: approach 1s linear infinite;
+}
+
+.calculating circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+}
+
+@keyframes approach {
+  to {
+    stroke-dashoffset: -22;
+  }
+}

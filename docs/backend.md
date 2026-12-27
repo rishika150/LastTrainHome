@@ -14,6 +14,8 @@ docker compose up -d --wait
 cd backend && set -a && . ../.env && set +a && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
+The local settings use `fixtures/city-lines.zip`, a fictional network with four lines. `TIMETABLE_FILE` chooses another file.
+
 The API is at `http://localhost:8090/api`, and it can be tried out at `http://localhost:8090/swagger-ui.html`. The tests start their own database, so they need only Docker:
 
 ```bash
@@ -61,7 +63,7 @@ Times are minutes from midnight in Asia/Kolkata on the travel date, and moments 
 | `POST /api/groups/{id}/close` | Host | Close the group |
 | `POST /api/groups/{id}/recommendations` | Host and members | Plan the meeting |
 
-`/v3/api-docs` describes the bodies. Every error is a problem document with a `code`, a sentence and the request ID. A meeting that cannot happen is a normal answer with status 200, not an error.
+`/v3/api-docs` describes the bodies. Every error is a problem document with a `code`, a sentence and the request ID. Each ride names its line with its colour, the station it runs towards, and the platforms, where the timetable has them. A meeting that cannot happen is a normal answer with status 200, not an error.
 
 ## Access
 

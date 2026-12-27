@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** Stage 4 is complete. Stage 5 has not started.
+**Current state:** Stage 5 is complete. Stage 6 has not started.
 
 | Stage | Status |
 |---|---|
@@ -14,7 +14,34 @@
 | 2D-2 · Snapshot publication and concurrency | Complete, 27 December 2026 |
 | 3 · Group optimiser | Complete, 27 December 2026 |
 | 4 · Backend | Complete, 27 December 2026 |
-| 5 to 7 | Not started |
+| 5 · Frontend | Complete, 27 December 2026 |
+| 6 and 7 | Not started |
+
+## Stage 5 evidence
+
+A React frontend for the whole flow: starting or joining a plan, the group, the best stations and each person's journey. [frontend.md](frontend.md) describes it and how to run it.
+
+The API gained the name, colour and direction of each train and the names of platforms, because passengers need them. `city-lines.zip` is a larger fictional network for trying out the application. The acceptance tests still use the Park and Lake example.
+
+| Check | Result |
+|---|---|
+| Backend tests | 353 passed |
+| Frontend unit and component tests | 47 passed |
+| Browser tests with the real backend and database | 28 passed |
+| Type check, lint and production build | Pass |
+
+The browser tests cover two people in separate browsers, permissions, late changes, changes at the same time, missed connections, meetings that cannot happen, ended and closed plans, and lost connections. They check all four screens at 360, 390, 768, 1280 and 1440 pixels for sideways scrolling, small touch targets and the accessibility problems that axe can find.
+
+One-off checks, not kept in the project:
+
+- Every screen was looked at as a screenshot on a desktop and a phone. That led to corrections such as names on the map that covered a station, and a marker that hid the last train.
+- A clean copy of the project was installed, tested and started with the documented commands.
+- The tests failed for eight deliberate faults, such as not marking an old result. Two were missed at first, because one test compared only the number of trains and the other opened an unchanged copy. Both tests were corrected.
+
+Current limits:
+
+- Only Chromium was used. Safari, Firefox, real phones and screen readers have not been tried.
+- Others' changes appear after a refresh or on returning to the tab.
 
 ## Stage 4 evidence
 
@@ -233,6 +260,4 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 
 ## Next action
 
-Stage 5: the frontend. It adds four responsive views, a line map, an accessible list of itineraries and late changes.
-
-The dataset label, assumed walks and incomplete coverage must be shown. The API returns them as warnings with every plan.
+Stage 6: quality and performance.
