@@ -75,11 +75,11 @@ flowchart TB
   browser[Browser<br>React] -->|/api| web[nginx]
   web --> api
   subgraph backend [Spring Boot]
+    zip[GTFS archive] -->|import and checks| timetable[Timetable<br>in memory]
+    timetable --> router[Router<br>Dijkstra]
     api[API and access rules] --> planner[Planner]
     planner --> cache[Graphs and searches<br>Caffeine]
-    cache --> router[Router<br>Dijkstra]
-    zip[GTFS archive] -->|import and checks| timetable[Timetable<br>in memory]
-    timetable --> router
+    cache --> router
   end
   api --> db[(PostgreSQL<br>groups and access)]
 ```
