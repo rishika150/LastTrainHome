@@ -32,6 +32,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -46,8 +47,14 @@ class TimetableReplacementTest {
 
     private final TimetableSnapshot first = version("V1", 60);
     private final TimetableSnapshot second = version("V2", 90);
-    private final TimetableStore store = new TimetableStore(first);
+    private final TimetableStore store = new TimetableStore();
     private final ExecutorService threads = Executors.newCachedThreadPool();
+
+    @BeforeEach
+    void startWithTheFirstVersion() {
+        assertEquals(Optional.empty(), store.current());
+        store.refresh(() -> first);
+    }
 
     @AfterEach
     void stopThreads() {
@@ -56,11 +63,11 @@ class TimetableReplacementTest {
 
     @Test
     void aReplacementIsUsedByLaterRequests() {
-        assertVersion("V1", 60, plan(store.current(), people()));
+        assertVersion("V1", 60, plan(current(), people()));
 
         assertSame(second, store.refresh(() -> second));
-        assertSame(second, store.current());
-        assertVersion("V2", 90, plan(store.current(), people()));
+        assertSame(second, current());
+        assertVersion("V2", 90, plan(current(), people()));
     }
 
     @Test
@@ -72,10 +79,10 @@ class TimetableReplacementTest {
         assertThrows(OutOfMemoryError.class, () -> store.refresh(() -> {
             throw new OutOfMemoryError("simulated");
         }));
-        assertSame(first, store.current());
+        assertSame(first, current());
 
         store.refresh(() -> second);
-        assertSame(second, store.current(), "a failure does not block the next refresh");
+        assertSame(second, current(), "a failure does not block the next refresh");
     }
 
     @Test
@@ -89,10 +96,10 @@ class TimetableReplacementTest {
         }));
 
         await(importing);
-        assertVersion("V1", 60, plan(store.current(), people()));
+        assertVersion("V1", 60, plan(current(), people()));
         finishImport.countDown();
         assertSame(second, refresh.get());
-        assertVersion("V2", 90, plan(store.current(), people()));
+        assertVersion("V2", 90, plan(current(), people()));
     }
 
     /**
@@ -106,7 +113,7 @@ class TimetableReplacementTest {
         assertTrue(counter.reads >= 3, "read only " + counter.reads + " times");
 
         for (int pauseAt = 1; pauseAt <= counter.reads; pauseAt++) {
-            TimetableSnapshot before = store.current();
+            TimetableSnapshot before = current();
             TimetableSnapshot after = before == first ? second : first;
             CyclicBarrier halfway = new CyclicBarrier(REQUESTS + 1);
             CyclicBarrier replaced = new CyclicBarrier(REQUESTS + 1);
@@ -118,7 +125,7 @@ class TimetableReplacementTest {
                     replaced.await();
                     return null;
                 });
-                requests.add(threads.submit(() -> plan(store.current(), people)));
+                requests.add(threads.submit(() -> plan(current(), people)));
             }
             halfway.await();
             store.refresh(() -> after);
@@ -127,7 +134,7 @@ class TimetableReplacementTest {
             for (Future<MeetingResult> request : requests) {
                 assertVersion(before == first ? "V1" : "V2", before == first ? 60 : 90, request.get());
             }
-            assertSame(after, store.current());
+            assertSame(after, current());
         }
     }
 
@@ -163,7 +170,7 @@ class TimetableReplacementTest {
         }
         assertEquals(1, succeeded);
         store.refresh(() -> first);
-        assertSame(first, store.current(), "refreshing works again afterwards");
+        assertSame(first, current(), "refreshing works again afterwards");
     }
 
     @Test
@@ -182,7 +189,7 @@ class TimetableReplacementTest {
         finishOlder.countDown();
         older.get();
         store.refresh(() -> second);
-        assertSame(second, store.current());
+        assertSame(second, current());
     }
 
     @Test
@@ -191,6 +198,10 @@ class TimetableReplacementTest {
 
         assertTrue(contains(first, first.timetable()), "the search finds a timetable where there is one");
         assertTrue(Stream.of(first.timetable(), first).noneMatch(old -> contains(result, old)));
+    }
+
+    private TimetableSnapshot current() {
+        return store.current().orElseThrow();
     }
 
     /** Both people travel, and every trip is named after its version. */

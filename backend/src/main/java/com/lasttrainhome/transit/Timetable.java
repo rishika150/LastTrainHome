@@ -45,6 +45,10 @@ public record Timetable(List<Station> stations, List<Service> services, List<Tri
                 services.stream().map(Service::lastDate).max(Comparator.naturalOrder()).orElseThrow());
     }
 
+    public boolean hasStation(String stationId) {
+        return stations.stream().anyMatch(station -> station.id().equals(stationId));
+    }
+
     public boolean hasTrainsOn(LocalDate serviceDate) {
         return !tripsOn(serviceDate).isEmpty();
     }

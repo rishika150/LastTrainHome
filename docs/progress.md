@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** Stage 3 is complete. Stage 4 has not started.
+**Current state:** Stage 4 is complete. Stage 5 has not started.
 
 | Stage | Status |
 |---|---|
@@ -13,13 +13,32 @@
 | 2D-1 · Import validation and dataset identity | Complete, 27 December 2026 |
 | 2D-2 · Snapshot publication and concurrency | Complete, 27 December 2026 |
 | 3 · Group optimiser | Complete, 27 December 2026 |
-| 4 to 7 | Not started |
+| 4 · Backend | Complete, 27 December 2026 |
+| 5 to 7 | Not started |
+
+## Stage 4 evidence
+
+A Spring Boot API with PostgreSQL around the unchanged planner. [backend.md](backend.md) describes it and how to run it.
+
+352 tests ran and passed. 89 of them use the running application over HTTP with a real PostgreSQL 17 in Testcontainers. In the concurrency tests, the test holds the group's lock until the database reports that the other requests are waiting for it, so they overlap every time.
+
+One-off checks, not kept in the project:
+
+- The packaged application was started with the local settings and its own database. A group was created, two people joined, and the plan was Park for 90 minutes and Lake for 75.
+- That run found a defect that no test could see: a relative path to the timetable was not read as a file. It is corrected, and a test now starts the local settings.
+- The tests failed for each of eleven deliberate faults, such as not locking the group, returning an outdated plan or leaving out CSRF protection.
+
+Current limits:
+
+- A lost cookie cannot be replaced, because there are no accounts.
+- Rate limits are counted separately by each copy of the application.
+- Each plan builds its own graph until Stage 6.
 
 ## Stage 3 evidence
 
 The planner returns the best three stations, or explains why there are none and suggests small changes. It also checks what happens when a connection home is missed. [planning.md](planning.md) gives the rules.
 
-257 tests ran and passed. The acceptance test now checks every value in `fixtures/expected-results.json`, including reserved time, who sets the limits, the shortfall and the suggested change.
+257 tests ran and passed at the end of the stage. The acceptance test now checks every value in `fixtures/expected-results.json`, including reserved time, who sets the limits, the shortfall and the suggested change.
 
 600 seeded random groups are compared with a planner that tries every journey, station and change of window. There were no differences, so there are no failing seeds to keep.
 
@@ -214,6 +233,6 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 
 ## Next action
 
-Stage 4: the backend. It adds a Spring Boot API, PostgreSQL, access controls, expiry, revisions and input validation around the planner.
+Stage 5: the frontend. It adds four responsive views, a line map, an accessible list of itineraries and late changes.
 
-When results are displayed, the dataset label, assumed walks and incomplete coverage must be shown.
+The dataset label, assumed walks and incomplete coverage must be shown. The API returns them as warnings with every plan.

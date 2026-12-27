@@ -1,0 +1,26 @@
+# For development on one machine, with the sample timetable and the database from compose.yaml.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/lasttrainhome
+    username: lasttrainhome
+
+logging:
+  structured:
+    format:
+      console: ""
+
+springdoc:
+  swagger-ui:
+    enabled: true
+
+web:
+  frontend-url: http://localhost:5173
+  # Development uses plain HTTP, and some browsers refuse secure cookies there.
+  secure-cookies: false
+
+timetable:
+  file: ../fixtures/park-lake.zip
+  mode: SIMULATION
+  label: Simulation · sample timetable
+  source: Fictional timetable in this repository
+  assumed-walking-seconds: 180

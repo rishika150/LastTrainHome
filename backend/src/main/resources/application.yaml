@@ -1,0 +1,83 @@
+spring:
+  application:
+    name: last-train-home
+  datasource:
+    # logServerErrorDetail=false keeps values from rejected rows, such as names, out of error messages.
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+server:
+  port: ${PORT:8090}
+  shutdown: graceful
+  max-http-request-header-size: 8KB
+  error:
+    whitelabel:
+      enabled: false
+
+management:
+  server:
+    # Only programs on the same machine can reach diagnostics and the timetable refresh.
+    port: ${MANAGEMENT_PORT:8091}
+    address: 127.0.0.1
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,timetable
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+        # Adds /livez and /readyz to the public port. They say only UP or DOWN.
+        add-additional-paths: true
+      group:
+        liveness:
+          show-details: never
+        readiness:
+          include: readinessState,db,timetable
+          show-details: never
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+springdoc:
+  # The description has nothing private in it, so it can be public. The page for trying it out is not.
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: false
+
+groups:
+  lifetime: 48h
+  cleanup-interval: 15m
+  simultaneous-plans: 4
+
+web:
+  frontend-url: ${FRONTEND_URL}
+  secure-cookies: true
+  max-body-bytes: 16384
+  create-limit: 10
+  join-limit: 30
+  plan-limit: 20
+
+timetable:
+  file: ${TIMETABLE_FILE}
+  mode: ${TIMETABLE_MODE}
+  label: ${TIMETABLE_LABEL}
+  source: ${TIMETABLE_SOURCE}
+  permission: ${TIMETABLE_PERMISSION:}
+  # Allowed only in a simulation.
+  assumed-walking-seconds: ${TIMETABLE_ASSUMED_WALKING_SECONDS:}

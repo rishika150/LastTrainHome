@@ -1,0 +1,19 @@
+# The database for local development. It listens only on this machine.
+name: last-train-home
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: lasttrainhome
+      POSTGRES_USER: lasttrainhome
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lasttrainhome"]
+      interval: 5s
+      retries: 10
+volumes:
+  database:

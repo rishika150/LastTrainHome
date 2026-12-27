@@ -3,8 +3,8 @@ package com.lasttrainhome;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.lasttrainhome.planning.Itinerary;
 import com.lasttrainhome.planning.Meeting;
 import com.lasttrainhome.planning.MeetingPlanner;
@@ -40,7 +40,7 @@ class ParkLakeAcceptanceTest {
     private static final Path FIXTURES = Path.of("..", "fixtures");
 
     static Stream<Arguments> scenariosWithAndWithoutChanges() throws IOException {
-        return expectedResults().get("scenarios").findValuesAsText("id").stream()
+        return expectedResults().get("scenarios").findValuesAsString("id").stream()
                 .flatMap(id -> Stream.of(Arguments.of(id, 0), Arguments.of(id, 3)));
     }
 
@@ -54,24 +54,24 @@ class ParkLakeAcceptanceTest {
         List<Participant> people = participants(scenario, maxChanges);
         int minimumSeconds = scenario.get("minimumMinutes").asInt() * 60;
 
-        LocalDate date = LocalDate.parse(expectedResults().get("date").asText());
+        LocalDate date = LocalDate.parse(expectedResults().get("date").asString());
 
         MeetingResult result = planner.findMeetings(date, people, minimumSeconds, TWO_MINUTES);
         List<Meeting> meetings = result.meetings();
         assertTrue(result.complete());
         assertEquals(SAMPLE, result.dataset().settings());
-        assertEquals(scenario.get("timetable").asText().equals("park-lake") ? "park-lake-8-trips" : "park-lake-9-trips",
+        assertEquals(scenario.get("timetable").asString().equals("park-lake") ? "park-lake-8-trips" : "park-lake-9-trips",
                 result.dataset().feedVersion().orElseThrow());
         print(id, meetings);
 
-        if (expected.get("outcome").asText().equals("FEASIBLE")) {
+        if (expected.get("outcome").asString().equals("FEASIBLE")) {
             assertRanking(expected.get("ranking"), meetings);
             return;
         }
         assertEquals(Outcome.TOO_SHORT, result.outcome());
         assertEquals(List.of(), meetings);
         Obstacle obstacle = result.obstacle().orElseThrow();
-        assertEquals(expected.get("bestStation").asText(), obstacle.closest().orElseThrow().station().id());
+        assertEquals(expected.get("bestStation").asString(), obstacle.closest().orElseThrow().station().id());
         assertEquals(expected.get("bestMinutes").asInt() * 60, obstacle.closest().orElseThrow().durationSeconds());
         assertEquals(expected.get("shortfallMinutes").asInt() * 60, obstacle.shortfallSeconds().orElseThrow());
         assertSuggestions(expected.get("relaxations"), obstacle.suggestions(), people);
@@ -91,12 +91,12 @@ class ParkLakeAcceptanceTest {
         for (int i = 0; i < actual.size(); i++) {
             Suggestion suggestion = actual.get(i);
             JsonNode relaxation = expected.get(i);
-            boolean later = relaxation.get("change").asText().equals("homeBy");
-            assertEquals(relaxation.get("person").asText(), suggestion.participant());
+            boolean later = relaxation.get("change").asString().equals("homeBy");
+            assertEquals(relaxation.get("person").asString(), suggestion.participant());
             assertEquals(later ? Constraint.HOME_LATER : Constraint.AVAILABLE_EARLIER, suggestion.constraint());
             assertEquals(relaxation.get("byMinutes").asInt() * 60,
                     Math.abs(suggestion.suggestedTime() - suggestion.originalTime()));
-            assertEquals(relaxation.get("station").asText(), suggestion.station().id());
+            assertEquals(relaxation.get("station").asString(), suggestion.station().id());
             assertEquals(relaxation.get("minutes").asInt() * 60, suggestion.durationSeconds());
         }
     }
@@ -106,9 +106,9 @@ class ParkLakeAcceptanceTest {
         for (int i = 0; i < actual.size(); i++) {
             Meeting meeting = actual.get(i);
             JsonNode option = expected.get(i);
-            assertEquals(option.get("station").asText(), meeting.station().id());
-            assertEquals(option.get("start").asText(), ServiceTime.format(meeting.start()));
-            assertEquals(option.get("end").asText(), ServiceTime.format(meeting.end()));
+            assertEquals(option.get("station").asString(), meeting.station().id());
+            assertEquals(option.get("start").asString(), ServiceTime.format(meeting.start()));
+            assertEquals(option.get("end").asString(), ServiceTime.format(meeting.end()));
             assertEquals(option.get("minutes").asInt() * 60, meeting.durationSeconds());
             assertEquals(texts(option.get("startSetBy")), meeting.startSetBy());
             assertEquals(texts(option.get("endSetBy")), meeting.endSetBy());
@@ -126,7 +126,7 @@ class ParkLakeAcceptanceTest {
 
     private static List<String> texts(JsonNode array) {
         List<String> texts = new ArrayList<>();
-        array.forEach(text -> texts.add(text.asText()));
+        array.forEach(text -> texts.add(text.asString()));
         return texts;
     }
 
@@ -145,21 +145,21 @@ class ParkLakeAcceptanceTest {
         expectedResults().get("people").properties().forEach(entry -> {
             JsonNode person = entry.getValue();
             JsonNode override = scenario.path("overrides").path(entry.getKey());
-            people.add(new Participant(entry.getKey(), person.get("origin").asText(), person.get("home").asText(),
-                    ServiceTime.parse(override.path("availableFrom").asText(person.get("availableFrom").asText())),
-                    ServiceTime.parse(override.path("homeBy").asText(person.get("homeBy").asText())), maxChanges));
+            people.add(new Participant(entry.getKey(), person.get("origin").asString(), person.get("home").asString(),
+                    ServiceTime.parse(override.path("availableFrom").asString(person.get("availableFrom").asString())),
+                    ServiceTime.parse(override.path("homeBy").asString(person.get("homeBy").asString())), maxChanges));
         });
         return people;
     }
 
     private static MeetingPlanner planner(JsonNode scenario) throws IOException {
-        Path zipFile = FIXTURES.resolve(scenario.get("timetable").asText() + ".zip");
+        Path zipFile = FIXTURES.resolve(scenario.get("timetable").asString() + ".zip");
         return new MeetingPlanner(new GtfsReader(SAMPLE).read(zipFile));
     }
 
     private static JsonNode scenario(String id) throws IOException {
         for (JsonNode scenario : expectedResults().get("scenarios")) {
-            if (scenario.get("id").asText().equals(id)) {
+            if (scenario.get("id").asString().equals(id)) {
                 return scenario;
             }
         }

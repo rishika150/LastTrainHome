@@ -1,6 +1,7 @@
 package com.lasttrainhome.transit;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -8,20 +9,18 @@ import java.util.function.Supplier;
 /**
  * Holds the timetable in use, and replaces it in one step.
  *
+ * <p>It starts empty, and stays empty until an import succeeds.
+ *
  * <p>A request calls {@link #current()} once and keeps that snapshot until it has finished. A
  * replacement does not disturb it, and the old snapshot can be garbage collected afterwards.
  */
 public final class TimetableStore {
 
-    private final AtomicReference<TimetableSnapshot> current;
+    private final AtomicReference<TimetableSnapshot> current = new AtomicReference<>();
     private final AtomicBoolean refreshing = new AtomicBoolean();
 
-    public TimetableStore(TimetableSnapshot initial) {
-        current = new AtomicReference<>(Objects.requireNonNull(initial));
-    }
-
-    public TimetableSnapshot current() {
-        return current.get();
+    public Optional<TimetableSnapshot> current() {
+        return Optional.ofNullable(current.get());
     }
 
     /**

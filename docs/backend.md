@@ -1,0 +1,111 @@
+# Backend
+
+One Spring Boot application keeps groups in PostgreSQL and the timetable in memory.
+
+## Run it locally
+
+You need Java 21 and Docker. Copy `.env.example` to `.env` and choose a password first.
+
+```bash
+docker compose up -d --wait
+```
+
+```bash
+cd backend && set -a && . ../.env && set +a && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+The API is at `http://localhost:8090/api`, and it can be tried out at `http://localhost:8090/swagger-ui.html`. The tests start their own database, so they need only Docker:
+
+```bash
+cd backend && ./mvnw test
+```
+
+## Packages
+
+| Package | Contents |
+|---|---|
+| `transit`, `routing`, `planning` | The engine. It uses no framework, and a test checks that |
+| `groups` | The rules for groups, their storage, and planning for a group |
+| `timetable` | Imports the configured timetable at the start and on request |
+| `security` | Credentials, CSRF, CORS, and limits on rate and size |
+| `api` | Addresses, request and response bodies, errors and request logging |
+
+## Data
+
+```text
+meeting_group 1 ── 0..8 group_member
+      │                      │ 0..1
+      └── 1..9 access_grant ─┘
+```
+
+- `meeting_group` has the settings, the state, the revision and the time it expires.
+- `group_member` has one person's stations and times. Eight numbered slots make a ninth member impossible.
+- `access_grant` says which credential gives which access. Deleting a member deletes their grant.
+
+Times are minutes from midnight in Asia/Kolkata on the travel date, and moments are `timestamptz`. Plans are not stored.
+
+## Addresses
+
+| Request | Who | Purpose |
+|---|---|---|
+| `GET /api/csrf` | Anyone | Sets the CSRF cookie |
+| `GET /api/dataset`, `GET /api/stations` | Anyone | The timetable and its stations |
+| `POST /api/groups` | Anyone | Create a group and become its host |
+| `POST /api/groups/{id}/invitation/preview` | With the invitation | See the group's settings before joining |
+| `POST /api/groups/{id}/members` | With the invitation, or the host | Join |
+| `GET /api/groups/{id}` | Host and members | Read the group |
+| `PUT /api/groups/{id}/members/{memberId}` | That member | Change their details |
+| `DELETE /api/groups/{id}/members/{memberId}` | That member or the host | Leave or remove |
+| `PUT /api/groups/{id}/settings` | Host | Change the settings |
+| `POST /api/groups/{id}/invitation` | Host | Replace the invitation |
+| `POST /api/groups/{id}/close` | Host | Close the group |
+| `POST /api/groups/{id}/recommendations` | Host and members | Plan the meeting |
+
+`/v3/api-docs` describes the bodies. Every error is a problem document with a `code`, a sentence and the request ID. A meeting that cannot happen is a normal answer with status 200, not an error.
+
+## Access
+
+1. Creating a group sets the host's credential in a cookie, and returns a link such as `https://…/join#<group>.<secret>`.
+2. The part after `#` never leaves the browser by itself. The page sends the secret in the body when joining, and it allows nothing else.
+3. Joining sets the member's own credential in a cookie.
+
+A credential has 256 random bits, and only its hash is stored. The cookie is `HttpOnly`, `Secure`, `SameSite=Strict` and limited to the group's own address. Every request that changes something also needs the CSRF token: copy the `XSRF-TOKEN` cookie into the `X-XSRF-TOKEN` header.
+
+There are no accounts. Someone who loses their cookie cannot get it back. A member can join again under another name, and the host can remove the old entry. A host who loses it cannot manage the group any more.
+
+## Changes at the same time
+
+Every change locks the group's row and then checks access, expiry, closing and the revision in the same transaction. So changes to one group happen one after another, and a check cannot become untrue before the change is saved.
+
+- Clients send the revision they saw in `If-Match`. If it is no longer current, the answer is 409 with `STALE_REVISION`, and they load the group again.
+- Joining needs no revision, because two people joining do not conflict. The lock still protects the last place.
+- Every change to the settings or the members raises the revision.
+
+Planning does not hold a lock, a transaction or a database connection:
+
+1. Read the group and its revision in a short transaction.
+2. Take the current timetable and calculate.
+3. Check access and the revision again. If the group changed, the answer is 409 and not an outdated plan.
+
+The result names the revision and the timetable version it was calculated from.
+
+## Expiry
+
+A group ends 48 hours after it was created, and every request checks that. A job deletes expired groups every 15 minutes with everything about their members. Repeating it is harmless.
+
+## Operating it
+
+| Setting | Purpose |
+|---|---|
+| `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | The database |
+| `FRONTEND_URL` | Used in invitation links |
+| `TIMETABLE_FILE`, `TIMETABLE_MODE`, `TIMETABLE_LABEL`, `TIMETABLE_SOURCE` | The timetable and its identity |
+| `TIMETABLE_PERMISSION` | Required for `SCHEDULED` data |
+| `TIMETABLE_ASSUMED_WALKING_SECONDS` | Allowed only for `SIMULATION` |
+| `WEB_ALLOWED_ORIGINS` | Only if the frontend has another origin |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | Set to `native` behind a trusted proxy, or every visitor shares one rate limit |
+
+- `/livez` and `/readyz` are public and say only `UP` or `DOWN`. The application starts without a timetable, but is not ready until one is imported.
+- Health details, metrics and the timetable refresh are on port 8091, which listens only on the machine itself. `curl -X POST localhost:8091/actuator/timetable` imports the configured file again.
+- Logs are JSON with a request ID. They contain address patterns, times, outcomes and dataset versions, but no names, credentials or group IDs.
+- Creating is limited to 10 requests a minute for one address, using invitations to 30, and planning to 20 for one person. Four plans can run at once. The counts are kept in memory, so each copy of the application has its own.
