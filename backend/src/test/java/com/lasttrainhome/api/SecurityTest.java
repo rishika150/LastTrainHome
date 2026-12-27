@@ -39,6 +39,20 @@ class SecurityTest extends ApiTest {
         assertEquals(1, group.revision(), "nothing was changed");
     }
 
+    /** The page asks for the timetable and the stations at the same time. Two tokens would compete for one cookie. */
+    @Test
+    void onlyOneAddressMakesACsrfTokenAndItRepeatsTheOneInUse() {
+        for (String path : List.of("/api/dataset", "/api/stations")) {
+            assertEquals(List.of(), browser().get(path).response().headers().allValues("Set-Cookie"), path);
+        }
+
+        Browser visitor = browser();
+        String token = visitor.get("/api/csrf").body().get("token").asString();
+        assertEquals(visitor.csrfToken(), token, "the answer and the cookie agree");
+        assertEquals(token, visitor.get("/api/csrf").body().get("token").asString(), "asking again changes nothing");
+        assertEquals(201, visitor.send("POST", "/api/groups", settings("2027-01-15", 75, 2), Map.of("X-XSRF-TOKEN", token)).status());
+    }
+
     @Test
     void theCredentialCookieIsKeptFromScriptsOtherSitesAndOtherGroups() {
         Browser host = browser();

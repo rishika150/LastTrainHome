@@ -53,11 +53,12 @@ async function send(path: string, { method = 'GET', body, revision, signal }: Op
 
 /** The backend puts the token in a cookie, and expects its value back in a header. */
 async function csrfToken(renew = false): Promise<string> {
-  if (renew || !readCookie('XSRF-TOKEN')) {
-    const response = await send('/csrf', {});
-    if (!response.ok) throw await problem(response);
-  }
-  return readCookie('XSRF-TOKEN') ?? '';
+  const known = readCookie('XSRF-TOKEN');
+  if (known && !renew) return known;
+  const response = await send('/csrf', {});
+  if (!response.ok) throw await problem(response);
+  // Not from the cookie: Firefox can show a page an older one than it sends.
+  return ((await response.json()) as { token: string }).token;
 }
 
 function readCookie(name: string): string | undefined {

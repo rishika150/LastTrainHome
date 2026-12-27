@@ -19,10 +19,10 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; max-age=0';
 });
 
-/** The backend answers /csrf with a cookie. */
+/** The backend answers /csrf with the token, and with a cookie that holds it. */
 const token = (value: string) => () => {
   document.cookie = `XSRF-TOKEN=${value}`;
-  return new Response(null, { status: 204 });
+  return json(200, { token: value });
 };
 
 it('gets a token before the first change, and sends it with the revision', async () => {
@@ -39,6 +39,13 @@ it('repeats a change once with a new token when the old one was refused', async 
   expect((await failure(api.close('g', 1)))?.code).toBe('CSRF_TOKEN_INVALID');
   expect(fetched).toHaveBeenCalledTimes(3);
   expect(headers(2)['X-XSRF-TOKEN']).toBe('new');
+});
+
+it('uses the token that the backend names, even when the page still sees an older cookie', async () => {
+  document.cookie = 'XSRF-TOKEN=stale';
+  answers.push(() => json(403, { code: 'CSRF_TOKEN_INVALID' }), () => json(200, { token: 'sent' }), () => json(200, {}));
+  await api.close('g', 1);
+  expect(headers(2)['X-XSRF-TOKEN']).toBe('sent');
 });
 
 it('does not repeat a change that was refused for another reason', async () => {
