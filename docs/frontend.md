@@ -22,7 +22,7 @@ Open `http://localhost:5173`. The development server passes `/api` on to the bac
 | `../scripts/e2e.sh --config benchmarks` | How fast the page answers, reported without limits. See [benchmarks.md](benchmarks.md) |
 | `../scripts/e2e.sh` | Browser tests of the production build with the real backend and database |
 
-The browser tests need Docker, and once `npx playwright install chromium`. The script uses ports 5174, 8190, 8191 and 5434 with a database of its own, and removes it afterwards.
+The browser tests need Docker, and once `npx playwright install chromium`. `BROWSERS=chromium,firefox,webkit` chooses other browsers, which have to be installed in the same way. The script uses ports 5174, 8190, 8191 and 5434 with a database of its own, and removes it afterwards.
 
 ## Structure
 
@@ -67,7 +67,7 @@ e2e/           Browser tests
 
 1. Follow each journey away from the meeting. Journeys that use the same line between the same stations share a branch.
 2. Give each branch that ends its own row.
-3. Give a station where branches join a marker on each of their rows, with a connector between them. The meeting has a target on one of them.
+3. Give a station where branches join a marker on each of their rows, with a dotted line between them. The dotted line means "the same station" and is neither a train nor a walk. The meeting has a target on one of its rows.
 
 On a phone, stations are closer together and long names take two lines.
 
@@ -87,6 +87,6 @@ Vite, TypeScript, ESLint, Vitest, Testing Library, Playwright and axe are used o
 ## Known limits
 
 - Others' changes appear after a refresh or on returning to the tab, not immediately.
-- Times are shown to the minute. Seconds in a timetable appear only in durations.
+- Seconds are shown only where they are not zero, so that times and durations always agree.
 - If the backend imports a new timetable, a page that is already open names the old one until it is loaded again.
-- The browser tests use Chromium only.
+- Playwright's WebKit is close to Safari, but is not Safari. Phones are imitated by their size and touch, not tested as devices.
