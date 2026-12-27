@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../api/client';
@@ -93,7 +94,22 @@ it('warns when a missing timetable may hide something better', async () => {
   expect(await screen.findByText('Part of the time is not covered')).toBeVisible();
 });
 
-it('reads the group again when it changed during the calculation, and gives up after three attempts', async () => {
+it('reads the group again only when a different one was planned', async () => {
+  vi.spyOn(api, 'plan').mockResolvedValue(plan('NO_SERVICE'));
+  show();
+  await screen.findByRole('heading', { name: 'No trains run on this day' });
+  expect(api.readGroup).toHaveBeenCalledTimes(1);
+
+  // Someone changed the group before the next calculation started.
+  vi.mocked(api.plan).mockResolvedValue(plan('UNREACHABLE', { revision: 4 }));
+  vi.mocked(api.readGroup).mockResolvedValue({ ...group, revision: 4 });
+  await userEvent.click(screen.getByRole('button', { name: 'Work it out again' }));
+  expect(await screen.findByRole('heading', { name: 'No station works for everyone' })).toBeVisible();
+  expect(api.readGroup).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText('This result is out of date')).toBeNull();
+});
+
+it('tries again when the group changes during the calculation, and gives up after three attempts', async () => {
   const planned = vi.spyOn(api, 'plan').mockRejectedValue(new ApiError(409, 'STALE_REVISION', ''));
   show();
   expect(await screen.findByText(/People are changing this plan at the moment/)).toBeVisible();

@@ -25,13 +25,13 @@ interface Props {
 
 /** What the host decides for everyone. */
 export function SettingsFields({ settings, errors, onChange }: Props) {
-  const { dataset } = useTimetable();
+  const { dataset, error } = useTimetable();
   const set = (change: Partial<Settings>) => onChange({ ...settings, ...change });
   const minutes = settings.minimumMinutes;
 
   return (
     <>
-      <Field label="Day" error={errors.travelDate} hint={settings.travelDate ? formatDate(settings.travelDate) : undefined}>
+      <Field label="Day" error={errors.travelDate} hint={settings.travelDate ? formatDate(settings.travelDate) : !dataset && error === null ? 'Loading the timetable…' : undefined}>
         {(ids) => (
           <input {...ids} type="date" min={dataset?.coveredFrom} max={dataset?.coveredUntil} value={settings.travelDate} onChange={(event) => set({ travelDate: event.target.value })} />
         )}

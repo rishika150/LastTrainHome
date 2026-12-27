@@ -5,9 +5,12 @@ import { useTimetable } from './Timetable';
 
 /** Says on every page which timetable is used, and that a simulation is not for travelling. */
 export function DatasetBar() {
-  const { dataset } = useTimetable();
+  const { dataset, error } = useTimetable();
   const [open, setOpen] = useState(false);
-  if (!dataset) return null;
+  if (!dataset) {
+    // Takes its place from the start, so that the page does not move when the timetable has loaded.
+    return error === null ? <div className="dataset-bar loading-bar">Loading the timetable…</div> : null;
+  }
 
   return (
     <aside className={dataset.simulation ? 'dataset-bar simulation' : 'dataset-bar'} aria-label="Timetable in use">

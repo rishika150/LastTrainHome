@@ -184,6 +184,17 @@ main,
   gap: 0 0.75rem;
 }
 
+/* As high as the finished bar, which has three lines on a phone. */
+.loading-bar {
+  min-height: 55px;
+}
+
+@media (max-width: 40rem) {
+  .loading-bar {
+    min-height: 99px;
+  }
+}
+
 .dataset-bar.simulation {
   color: var(--amber);
   background: var(--amber-pale);

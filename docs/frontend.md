@@ -19,6 +19,7 @@ Open `http://localhost:5173`. The development server passes `/api` on to the bac
 | `npm run typecheck` and `npm run lint` | Types, hooks and accessibility rules |
 | `npm test` | Unit and component tests |
 | `npm run build` | The production build, in `dist/` |
+| `../scripts/e2e.sh --config benchmarks` | How fast the page answers, reported without limits. See [benchmarks.md](benchmarks.md) |
 | `../scripts/e2e.sh` | Browser tests of the production build with the real backend and database |
 
 The browser tests need Docker, and once `npx playwright install chromium`. The script uses ports 5174, 8190, 8191 and 5434 with a database of its own, and removes it afterwards.

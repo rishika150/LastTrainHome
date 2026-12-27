@@ -125,11 +125,13 @@ function LoadedPlan({ groupId }: { groupId: string }) {
 
     async function run() {
       for (let attempt = 1; ; attempt++) {
-        const current = await api.readGroup(groupId, abort.signal);
-        accept(current);
         try {
           const plan = await api.plan(groupId, abort.signal);
-          if (plan.revision === current.revision) return { plan, group: current };
+          if (group?.revision === plan.revision) return { plan, group };
+          // The group shown here is not the one that was planned, so the matching one is needed.
+          const current = await api.readGroup(groupId, abort.signal);
+          accept(current);
+          if (current.revision === plan.revision) return { plan, group: current };
         } catch (problem) {
           if (!(problem instanceof ApiError && problem.code === 'STALE_REVISION')) throw problem;
         }
@@ -148,7 +150,7 @@ function LoadedPlan({ groupId }: { groupId: string }) {
         if (isEnding(problem)) fail(problem);
         setCalculation({ busy: false, error: problem });
       });
-  }, [groupId, accept, fail]);
+  }, [group, groupId, accept, fail]);
 
   if (error !== null) {
     return (
