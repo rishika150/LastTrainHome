@@ -114,26 +114,6 @@ final class EventGraph {
         incoming = edges.groupBy(edges.to, edges.from, times.length);
     }
 
-    /** Shares the sorted events of another graph. Only its edges depend on the buffer. */
-    private EventGraph(EventGraph other, int bufferSeconds) {
-        hops = other.hops;
-        nextHop = other.nextHop;
-        waitsByPlatform = other.waitsByPlatform;
-        platformsByStation = other.platformsByStation;
-        times = other.times;
-        stations = other.stations;
-        stationOf = other.stationOf;
-        transfers = other.transfers;
-        this.bufferSeconds = bufferSeconds;
-        EdgeList edges = connect();
-        outgoing = edges.groupBy(edges.from, edges.to, times.length);
-        incoming = edges.groupBy(edges.to, edges.from, times.length);
-    }
-
-    EventGraph withBuffer(int bufferSeconds) {
-        return new EventGraph(this, bufferSeconds);
-    }
-
     private int[] nextHops(int[] sorted) {
         int[] position = new int[sorted.length];
         for (int hop = 0; hop < sorted.length; hop++) {

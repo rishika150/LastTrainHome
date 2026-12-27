@@ -18,6 +18,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 class RateLimitConfig implements WebMvcConfigurer {
 
     private static final int MAX_KEYS = 10_000;
+    private static final int PLANNERS_PER_ADDRESS = 10;
 
     private final WebProperties web;
     private final Clock clock;
@@ -32,7 +33,10 @@ class RateLimitConfig implements WebMvcConfigurer {
         registry.addInterceptor(limit(web.createLimit(), HttpServletRequest::getRemoteAddr)).addPathPatterns("/api/groups");
         registry.addInterceptor(limit(web.joinLimit(), HttpServletRequest::getRemoteAddr))
                 .addPathPatterns("/api/groups/*/members", "/api/groups/*/invitation/preview");
-        // This address needs a credential, so people who share an internet connection do not share a limit.
+        // Credentials are checked later, so invented ones must not get a new limit each time. People who
+        // share an internet connection share this one, so it is higher.
+        registry.addInterceptor(limit(PLANNERS_PER_ADDRESS * web.planLimit(), HttpServletRequest::getRemoteAddr))
+                .addPathPatterns("/api/groups/*/recommendations");
         registry.addInterceptor(limit(web.planLimit(), HttpServletRequest::getRemoteUser))
                 .addPathPatterns("/api/groups/*/recommendations");
     }

@@ -171,21 +171,9 @@ class TransferRoutingTest {
     }
 
     @Test
-    void anotherBufferReusesTheTrainsAndGivesTheSameAnswersAsANewRouter() {
-        EventGraph graph = new EventGraph(station.runsFor(DATE), station.transfers(), 0);
-        assertTrue(graph.times() == graph.withBuffer(TWO_MINUTES).times());
-
-        assertEquals(router(station, TWO_MINUTES).router().earliestArrivals("X", MORNING, NOON, 1).journey("Z"),
-                new GraphRouter(station, DATE, 0).withBuffer(TWO_MINUTES).earliestArrivals("X", MORNING, NOON, 1).journey("Z"));
-        assertArrayEquals(new EventGraph(station.runsFor(DATE), station.transfers(), TWO_MINUTES).incoming().neighbour(),
-                graph.withBuffer(TWO_MINUTES).incoming().neighbour());
-    }
-
-    @Test
     void rejectsLimitsOutsideTheSupportedRange() {
         assertThrows(IllegalArgumentException.class, () -> router(station, -1));
         assertThrows(IllegalArgumentException.class, () -> router(station, 601));
-        assertThrows(IllegalArgumentException.class, () -> new GraphRouter(station, DATE, 0).withBuffer(601));
         assertThrows(IllegalArgumentException.class, () -> router(station, 0).earliestArrivals("X", 0, 1, 4));
         assertThrows(IllegalArgumentException.class, () -> router(station, 0).earliestArrivals("X", 0, 1, -1));
     }

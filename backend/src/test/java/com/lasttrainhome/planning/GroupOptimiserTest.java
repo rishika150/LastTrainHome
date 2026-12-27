@@ -353,6 +353,44 @@ class GroupOptimiserTest {
         assertTrue(suggestions >= 50 && fallbacks >= 20 && failures >= 20, counts);
     }
 
+    @Test
+    void aStricterRequestNeverGivesALongerMeeting() {
+        int shorter = 0;
+        for (int seed = 0; seed < 300; seed++) {
+            Request request = randomRequest(seed);
+            int before = longest(request.timetable(), request.people(), request.buffer());
+            for (int i = 0; i < request.people().size(); i++) {
+                Participant person = request.people().get(i);
+                List<Participant> stricter = new ArrayList<>(List.of(
+                        with(person, person.availableFrom() + 900, person.homeBy(), person.maxChanges()),
+                        with(person, person.availableFrom(), person.homeBy() - 900, person.maxChanges())));
+                if (person.maxChanges() > 0) {
+                    stricter.add(with(person, person.availableFrom(), person.homeBy(), person.maxChanges() - 1));
+                }
+                for (Participant changed : stricter) {
+                    List<Participant> people = new ArrayList<>(request.people());
+                    people.set(i, changed);
+                    int after = longest(request.timetable(), people, request.buffer());
+                    assertTrue(after <= before, "seed " + seed + ", " + changed);
+                    shorter += after < before ? 1 : 0;
+                }
+            }
+            assertTrue(longest(request.timetable(), request.people(), request.buffer() + 120) <= before, "seed " + seed);
+        }
+        assertTrue(shorter > 100, "only " + shorter + " changes mattered");
+    }
+
+    private static Participant with(Participant person, int from, int until, int maxChanges) {
+        return new Participant(person.name(), person.originId(), person.homeId(), from, until, maxChanges);
+    }
+
+    /** The longest shared time, which is negative when people miss each other, or the lowest number without a station. */
+    private static int longest(Timetable timetable, List<Participant> people, int buffer) {
+        MeetingResult result = new MeetingPlanner(snapshot(timetable)).findMeetings(DATE, people, 1, buffer);
+        return result.meetings().stream().findFirst().or(() -> result.obstacle().orElseThrow().closest())
+                .map(Meeting::durationSeconds).orElse(Integer.MIN_VALUE);
+    }
+
     private static MeetingResult compare(int seed, Request request) {
         String context = "seed " + seed;
         Timetable timetable = request.timetable();

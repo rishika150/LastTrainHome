@@ -25,7 +25,7 @@ class GroupApiTest extends ApiTest {
         assertEquals(201, created.status());
         String link = created.body().get("invitationUrl").asString();
         String id = created.body().get("group").get("id").asString();
-        assertTrue(link.startsWith("https://trains.example/join#" + id + "."), link);
+        assertTrue(link.startsWith("http://localhost:5173/join#" + id + "."), link);
         assertEquals("/api/groups/" + id, created.response().headers().firstValue("Location").orElseThrow());
         assertEquals("HOST", created.body().get("group").get("you").get("role").asString());
         assertTrue(created.body().get("group").get("you").get("memberId").isNull());

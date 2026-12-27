@@ -33,7 +33,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Runs the whole application against a real PostgreSQL, with the sample timetable and a clock that tests can move. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "management.server.port=0", "web.frontend-url=https://trains.example", "web.secure-cookies=false",
+    "management.server.port=0", "web.frontend-url=http://localhost:5173", "web.secure-cookies=false",
     "web.create-limit=10000", "web.join-limit=10000", "web.plan-limit=10000", "groups.cleanup-interval=PT24H",
     "timetable.mode=SIMULATION", "timetable.label=Simulation · sample timetable", "timetable.source=Test",
     "timetable.assumed-walking-seconds=180"})

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.lasttrainhome.api.Browser.Reply;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
 
@@ -38,5 +39,23 @@ class RateLimitTest extends ApiTest {
         clock.move(Duration.ofMinutes(1));
         assertEquals(200, asha.post(plan, null).status());
         createGroup(75);
+    }
+
+    @Test
+    void inventedCredentialsDoNotEscapeTheLimit() {
+        // Counts are kept between tests, so this one needs a time that no other test has used.
+        clock.move(Duration.ofHours(1));
+        String plan = "/api/groups/" + UUID.randomUUID() + "/recommendations";
+        for (int request = 0; request < 20; request++) {
+            assertEquals(401, planWith("%043d".formatted(request), plan).status());
+        }
+        assertEquals(429, planWith("%043d".formatted(20), plan).status());
+    }
+
+    private Reply planWith(String credential, String path) {
+        Browser browser = browser();
+        String token = browser.get("/api/csrf").response().headers().allValues("Set-Cookie").getFirst().split("[=;]")[1];
+        return browser.send("POST", path, null,
+                Map.of("Cookie", "XSRF-TOKEN=" + token + "; group_access=" + credential, "X-XSRF-TOKEN", token));
     }
 }

@@ -43,18 +43,6 @@ public final class GraphRouter implements Router {
         graph = new EventGraph(timetable.runsFor(travelDate, latest), timetable.transfers(), bufferSeconds);
     }
 
-    private GraphRouter(Set<String> stationIds, EventGraph graph, int latest) {
-        this.stationIds = stationIds;
-        this.graph = graph;
-        this.latest = latest;
-    }
-
-    /** A router for the same trains with another buffer, without sorting them again. */
-    public GraphRouter withBuffer(int bufferSeconds) {
-        requireValidBuffer(bufferSeconds);
-        return new GraphRouter(stationIds, graph.withBuffer(bufferSeconds), latest);
-    }
-
     @Override
     public JourneySearch earliestArrivals(String originId, int from, int until, int maxChanges) {
         requireValid(originId, from, until, maxChanges);

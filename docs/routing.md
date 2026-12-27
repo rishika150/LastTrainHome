@@ -40,8 +40,6 @@ Without any of these the timetable is rejected. So are rules for particular rout
 
 Where passengers may not board, the wait vertex stays but has no board edge. Where they may not get off, the arrive vertex stays for passengers remaining on the train, but has no change edges and does not count as reaching the station.
 
-Only change edges depend on the buffer, so a graph for another buffer reuses the sorted events.
-
 ## Why one number per event is enough
 
 A search limited to a number of changes could keep a separate state for every event and every number of boardings. This router keeps only the fewest boardings for each event.
