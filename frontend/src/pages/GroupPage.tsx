@@ -8,6 +8,7 @@ import { AvailabilityChart } from '../components/AvailabilityChart';
 import { ConfirmDialog, EditMemberDialog, JoinAsHostDialog, RunningLateDialog, SettingsDialog } from '../components/GroupDialogs';
 import { useSubmit } from '../components/MemberForm';
 import { Notice } from '../components/Notice';
+import { PlanLifetime } from '../components/PlanLifetime';
 import { useTimetable } from '../components/Timetable';
 import { invitationLinks } from '../lib/invitation';
 import { forgetPlan } from '../lib/recentPlans';
@@ -40,7 +41,7 @@ export function GroupPage() {
           <h1>{formatDate(group.travelDate)}</h1>
           <p className="lead">
             At least {duration(group.minimumMinutes * 60)} together
-            {group.bufferMinutes > 0 && `, with ${group.bufferMinutes} min extra for each change of train`}
+            {group.bufferMinutes > 0 && `, with ${group.bufferMinutes} min extra for each change`}
           </p>
         </div>
         <div className="page-actions">
@@ -56,6 +57,7 @@ export function GroupPage() {
       </div>
 
       {error !== null && <Notice kind="error">{messageFor(error)}</Notice>}
+      <PlanLifetime travelDate={group.travelDate} expiresAt={group.expiresAt} made />
       {group.closed && (
         <Notice kind="info" title="This plan is closed">
           <p>Nobody can change it any more. You can still look at the meeting and everyone’s journeys.</p>
@@ -125,7 +127,7 @@ export function GroupPage() {
               <>
                 <p>
                   {outdated
-                    ? 'The plan has changed since the last result, so it needs to be worked out again.'
+                    ? 'The plan has changed since the last result, so it needs to be recalculated.'
                     : calculated
                       ? 'The last result is up to date.'
                       : `We compare every station for the ${group.members.length} of you.`}
@@ -143,7 +145,7 @@ export function GroupPage() {
           {host && !group.closed && <InvitationPanel groupId={group.id} full={group.members.length >= MOST_MEMBERS} />}
           <section className="about-plan">
             <p className="hint">
-              Everyone here sees these details. The plan is deleted on {formatDate(group.expiresAt.slice(0, 10))}.
+              Everyone here sees these details.
               {!host && ' Only the host can change the meeting settings, invite people or close the plan.'}
             </p>
             {host && !group.closed && (

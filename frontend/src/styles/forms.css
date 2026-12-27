@@ -1,27 +1,53 @@
 .start {
   display: grid;
-  gap: 2rem clamp(2rem, 6vw, 5rem);
+  gap: 1.5rem clamp(2rem, 5vw, 4rem);
 }
 
 @media (min-width: 60rem) {
   .start {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
   }
 
+  /* Stays in view while a longer form is filled in. */
   .start-intro {
     position: sticky;
-    top: 2rem;
+    top: 1.5rem;
     align-self: start;
+  }
+
+  .start-form {
+    padding: 1.5rem;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+
+  .start-form input {
+    background: #fff;
   }
 }
 
 .start-intro .lead {
-  margin-top: 0.9rem;
+  margin-top: 0.75rem;
 }
 
 .example {
-  margin-top: 2rem;
-  max-width: 34rem;
+  margin-top: 1.75rem;
+  padding: 1.5rem 1.5rem 1.25rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.example figcaption {
+  display: grid;
+  gap: 0.15rem;
+  margin-bottom: 1rem;
+}
+
+.example figcaption span {
+  color: var(--muted);
+  text-wrap: pretty;
 }
 
 .example svg {
@@ -31,26 +57,84 @@
 }
 
 .example text {
-  font-size: 13.5px;
+  font-size: 13px;
   fill: var(--muted);
 }
 
 .example text.strong {
+  font-size: 14px;
+  font-weight: 700;
   fill: var(--ink);
+}
+
+.example text.together-text {
+  font-weight: 650;
+  fill: #fff;
+}
+
+.example .legend {
+  margin-top: 0.5rem;
+}
+
+.key-deadline {
+  width: 3px !important;
+  height: 16px !important;
+  border-radius: 0 !important;
+  background: var(--ink);
+}
+
+.how {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1.75rem;
+  counter-reset: step;
+}
+
+.how li {
+  position: relative;
+  padding-left: 2.6rem;
+  color: var(--muted);
+  counter-increment: step;
+}
+
+.how li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -0.1rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding-top: 0.12em;
+  border: 2px solid var(--teal);
+  border-radius: 50%;
+  color: var(--teal);
   font-weight: 700;
 }
 
-.example figcaption {
-  margin-top: 0.5rem;
-  font-size: 0.95rem;
+.how strong {
+  color: var(--ink);
+}
+
+/* On a phone the form matters more than the explanation. */
+@media (max-width: 59.99rem) {
+  .example,
+  .how {
+    display: none;
+  }
+}
+
+.lifetime {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-size: 0.9375rem;
   color: var(--muted);
 }
 
-/* On a phone the form matters more than the example. */
-@media (max-width: 59.99rem) {
-  .example {
-    display: none;
-  }
+.lifetime svg {
+  margin-top: 0.15rem;
 }
 
 .recent {
@@ -78,7 +162,7 @@
 
 .start-form .switch {
   display: flex;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.1rem;
 }
 
 .start-form .switch button {
@@ -86,21 +170,21 @@
 }
 
 form section + section {
-  margin-top: 1.75rem;
-  padding-top: 1.5rem;
+  margin-top: 0.75rem;
+  padding-top: 1.1rem;
   border-top: 1px solid var(--rule);
 }
 
 form section h2 {
-  margin-bottom: 1rem;
+  margin-bottom: 0.7rem;
 }
 
 form > .button {
-  margin-top: 1.5rem;
+  margin-top: 1rem;
 }
 
 .field {
-  margin-bottom: 1.1rem;
+  margin-bottom: 0.85rem;
 }
 
 .field > label,
@@ -160,10 +244,24 @@ select:focus-visible {
   background: #fffaf8;
 }
 
-.field-row {
+.field-row,
+.settings-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 1rem;
+  align-items: start;
+}
+
+.settings-row {
+  grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr);
+}
+
+/* A name and a station, or a day and a long label, need the whole width of a phone. */
+@media (max-width: 36rem) {
+  .field-row.stack,
+  .settings-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .field-row .field {
@@ -190,19 +288,12 @@ select:focus-visible {
   flex: none;
 }
 
-.summary {
-  padding: 0.6rem 0.8rem 0.5rem;
-  border-left: 3px solid var(--teal);
-  background: var(--sunken);
-  color: var(--ink);
-}
-
-.lengths {
-  margin-bottom: 0.5rem;
-}
-
-.lengths .field {
-  margin-bottom: 0.6rem;
+.next-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
 }
 
 .quick,
@@ -258,7 +349,7 @@ select:focus-visible {
 }
 
 .more {
-  margin-top: 0.75rem;
+  margin-top: 0.25rem;
 }
 
 .more summary {
@@ -349,8 +440,8 @@ select:focus-visible {
 .visibility {
   display: flex;
   gap: 0.7rem;
-  margin-block: 1.25rem 1.5rem;
-  padding-block: 0.9rem;
+  margin-block: 1rem;
+  padding-block: 0.75rem;
   border-block: 1px solid var(--rule);
   color: var(--muted);
 }

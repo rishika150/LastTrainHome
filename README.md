@@ -10,7 +10,7 @@ Last Train Home answers that from a timetable. Each person enters where they sta
 
 ## An example
 
-On Friday, 19 March 2027, in the fictional network:
+On any working day in the fictional network:
 
 | | Starts at | Home | Must be home by |
 |---|---|---|---|
@@ -18,10 +18,12 @@ On Friday, 19 March 2027, in the fictional network:
 | Bilal | Eastgate, 18:00 | Eastgate | 23:15 |
 | Chitra | University, 18:30 | University | 00:30 the next day |
 
-- **Meet at Lotus Court from 18:44 to 22:44.** Museum allows exactly as long, but there someone would give up 1 h 6 min to travel instead of 1 h 4 min, so Lotus Court is fairer.
-- **Asha's connection home has to work.** If it is missed, no later train is in time. Bilal's next train would still reach home at 23:14.
-- **Bilal is 30 minutes late.** Now Museum is best, with 3 h 47 min.
-- **They would like four hours.** That is 12 min 30 s too much. If Asha can be home ten minutes later, they get 4 h 4 min at Central Library.
+- **Meet at Lotus Court from 18:44 to 22:44:30.** Museum allows exactly as long, 4 h 0 min 30 s. But there one person would need 1 h 6 min 30 s of their evening for travel and waiting, instead of 1 h 4 min 30 s, so Lotus Court is fairer.
+- **Asha's connection home has to work.** If it is missed, no later train is in time. Bilal's next train would still reach home at 23:14:30.
+- **Bilal is 30 minutes late.** Now Museum is best, with 3 h 47 min 30 s.
+- **They would like four hours.** That is 12 min 30 s too much. If Asha can be home ten minutes later, they get 4 h 4 min 30 s at Central Library.
+
+![The routes of all three to the meeting](docs/screenshots/11-transit-schematic.png)
 
 [docs/demo.md](docs/demo.md) has the steps to see this yourself. A browser test follows the same steps against the real backend.
 
@@ -118,5 +120,6 @@ Built with Java 21, Spring Boot 4, PostgreSQL 17, Flyway, Caffeine, React 19, Ty
 - Times are scheduled times. Delays are not known, and a missed connection is judged by the timetable alone.
 - Walks between a station's entrance and its platforms are not included.
 - A suggestion changes one person's time. Two people changing together is not tried.
-- There are no accounts. A host who loses their cookie cannot get control of the plan back. Plans are deleted after 48 hours.
+- There are no accounts. A host who loses their cookie cannot get control of the plan back.
+- Plans are deleted after 48 hours, also when the meeting is later. The application says so before a plan is made.
 - Rate limits and caches belong to one copy of the backend. Several copies would each count for themselves.

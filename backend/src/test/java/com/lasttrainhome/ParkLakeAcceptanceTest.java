@@ -36,7 +36,7 @@ class ParkLakeAcceptanceTest {
 
     private static final int TWO_MINUTES = 120;
     private static final DatasetSettings SAMPLE =
-            DatasetSettings.simulation("Simulation · sample timetable", "Fictional timetable in this repository", 180);
+            DatasetSettings.simulation("Simulation mode · Sample timetable", "Fictional timetable in this repository", 180);
     private static final Path FIXTURES = Path.of("..", "fixtures");
 
     static Stream<Arguments> scenariosWithAndWithoutChanges() throws IOException {

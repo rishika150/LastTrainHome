@@ -9,7 +9,7 @@ import { LineChip } from '../components/LineChip';
 import { MeetingChart } from '../components/MeetingChart';
 import { Notice } from '../components/Notice';
 import { SchematicMap } from '../components/SchematicMap';
-import { changesText, names, namesOf, whyBefore } from '../lib/explain';
+import { differences, names, namesOf, whyBefore } from '../lib/explain';
 import { clock, clockOn, dateOf, duration, formatDate } from '../lib/time';
 import { type Calculated, usePlan } from './PlanLayout';
 
@@ -44,7 +44,7 @@ export function ResultsPage() {
         </Link>
         {calculated && (
           <button type="button" className="button" disabled={calculating} onClick={calculateAgain}>
-            <RefreshCw aria-hidden className={calculating ? 'spinning' : undefined} /> {calculating ? 'Working it out…' : 'Work it out again'}
+            <RefreshCw aria-hidden className={calculating ? 'spinning' : undefined} /> {calculating ? 'Recalculating…' : 'Recalculate'}
           </button>
         )}
       </div>
@@ -56,7 +56,7 @@ export function ResultsPage() {
           title="This result is out of date"
           action={
             <button type="button" className="button primary" onClick={calculateAgain}>
-              Work it out again
+              Recalculate
             </button>
           }
         >
@@ -151,13 +151,13 @@ function Result({ plan, group }: Calculated) {
       <Choices plan={plan} selected={selected} onSelect={(id) => setSearch({ station: id }, { replace: true, preventScrollReset: true })} />
 
       <section aria-labelledby="evening-heading">
-        <h2 id="evening-heading">How the time adds up</h2>
+        <h2 id="evening-heading">Meeting timeline</h2>
         <p>{limitText(selected)}</p>
         <MeetingChart recommendation={selected} group={group} />
       </section>
 
       <section aria-labelledby="map-heading">
-        <h2 id="map-heading">How everyone gets there</h2>
+        <h2 id="map-heading">Group routes</h2>
         <SchematicMap key={selected.station.id} itineraries={selected.itineraries} station={selected.station} />
       </section>
 
@@ -165,8 +165,7 @@ function Result({ plan, group }: Calculated) {
         <h2 id="journeys-heading">Everyone’s journeys</h2>
         {plan.warnings.some((warning) => warning.code === 'ASSUMED_WALKING_TIMES') && plan.dataset.assumedWalkingSeconds !== null && (
           <p>
-            The timetable gives no walking time for some of these changes. We assume {duration(plan.dataset.assumedWalkingSeconds)} there, and mark
-            those walks in each journey.
+            Some changes have no published walking time. We assume {duration(plan.dataset.assumedWalkingSeconds)} there and mark those walks.
           </p>
         )}
         <ul className="journey-cards">
@@ -195,49 +194,60 @@ function limitText(selected: Recommendation): string {
 /** Compares the stations side by side, so it is clear what is gained and lost with each. */
 function Choices({ plan, selected, onSelect }: { plan: Plan; selected: Recommendation; onSelect: (id: string) => void }) {
   const choices = plan.recommendations;
-  const longest = Math.max(...choices.map((each) => each.durationSeconds));
   const [first, second] = choices;
+  if (!first) return null;
   return (
     <section className="choices-section" aria-labelledby="choices-heading">
-      <h2 id="choices-heading">{choices.length === 1 ? 'The only station that works' : `The best ${choices.length} stations`}</h2>
-      {first && second ? (
-        <p>
-          {first.station.name} comes first: {whyBefore(first, second)}.
-        </p>
-      ) : (
-        <p>No other station gives everyone the time you asked for.</p>
-      )}
+      <h2 id="choices-heading">{second ? 'Top meeting locations' : 'Only one meeting location works'}</h2>
       <ol className="choice-list">
         {choices.map((choice) => (
           <li key={choice.station.id}>
             <button type="button" aria-pressed={choice === selected} onClick={() => onSelect(choice.station.id)}>
               <span className="choice-name">
                 <span className="choice-rank">{choice.rank}</span> {choice.station.name}
+                {choice === first && <span className="choice-best">Best</span>}
+              </span>
+              <span className="choice-duration">
+                <b>{duration(choice.durationSeconds)}</b> together
               </span>
               <span className="choice-time">
                 {clock(choice.start)} – {clockOn(choice.end, plan.travelDate)}
               </span>
-              <span className="choice-bar" aria-hidden>
-                <span style={{ width: `${(choice.durationSeconds / longest) * 100}%` }} />
-              </span>
               <span className="choice-facts">
                 <span>
-                  <b>{duration(choice.durationSeconds)}</b> together
+                  Max. reserved travel time <b>{duration(choice.longestReservedSeconds)}</b>
                 </span>
                 <span>
-                  <b>{duration(choice.longestReservedSeconds)}</b> is the most anyone gives up
+                  Total changes <b>{choice.totalChanges}</b>
                 </span>
-                <span>
-                  <b>{choice.totalChanges === 0 ? 'No changes' : changesText(choice.totalChanges)}</b> {choice.totalChanges === 0 ? 'of train' : 'of train in total'}
-                </span>
+              </span>
+              <span className="choice-reason">
+                {choice === first ? (
+                  second ? (
+                    <>
+                      <b>Why it is first:</b> {whyBefore(first, second)}.
+                    </>
+                  ) : (
+                    'No other station gives everyone the time you asked for.'
+                  )
+                ) : (
+                  <>
+                    <b>Compared with {first.station.name}:</b> {differences(first, choice).join(', ')}.
+                  </>
+                )}
               </span>
             </button>
           </li>
         ))}
       </ol>
-      <p className="hint">
-        What someone gives up is all of their time that is not at the meeting: travelling, waiting for trains and being home early.
-      </p>
+      <details className="more">
+        <summary>What is reserved travel time?</summary>
+        <p>
+          It is all of a person’s available time that they cannot spend at the meeting: time on trains, changes, waiting for the first train, and
+          arriving home before the deadline. So it is longer than the journey itself, which is shown for each person below. The maximum is that of
+          whoever has the most. Between equally long meetings, the one with the lower maximum comes first, because it is fairer.
+        </p>
+      </details>
     </section>
   );
 }
@@ -311,8 +321,8 @@ function NoMeeting({ plan, group }: Calculated) {
     title = `You can meet, but not for ${minimum}`;
     text = (
       <>
-        The most you can have is <strong>{duration(closest.durationSeconds, true)}</strong> at {closest.station.name}. That is{' '}
-        <strong>{duration(shortfallSeconds, true)} too short</strong>.
+        The most you can have is <strong>{duration(closest.durationSeconds)}</strong> at {closest.station.name}. That is{' '}
+        <strong>{duration(shortfallSeconds)} too short</strong>.
       </>
     );
   } else {
@@ -333,12 +343,12 @@ function NoMeeting({ plan, group }: Calculated) {
       </header>
 
       <section aria-labelledby="help-heading">
-        <h2 id="help-heading">What would help</h2>
+        <h2 id="help-heading">Suggested changes</h2>
         {suggestions.length > 0 ? (
           <>
             <p>
-              {suggestions.length === 1 ? 'This small change' : 'Any one of these small changes'} would be enough. We checked this against the timetable, and
-              nothing is changed until someone saves it.
+              {suggestions.length === 1 ? 'This change' : 'Either of these changes'} makes the meeting possible. Each was checked against the timetable, and nothing
+              changes until someone saves it.
             </p>
             <ul className="suggestions">
               {suggestions.map((suggestion) => (
@@ -391,7 +401,7 @@ function NoMeeting({ plan, group }: Calculated) {
 
       {closest && (
         <section aria-labelledby="closest-heading">
-          <h2 id="closest-heading">The closest you can get: {closest.station.name}</h2>
+          <h2 id="closest-heading">Best available alternative: {closest.station.name}</h2>
           <p>
             {closest.durationSeconds >= 0
               ? limitText(closest)
@@ -419,11 +429,11 @@ function SuggestedChange({ suggestion, name, travelDate, onReview }: SuggestedCh
   return (
     <li>
       <p>
-        <strong>{name}</strong> {later ? 'can be home' : 'sets off'} at <strong>{clockOn(suggestion.suggested, travelDate)}</strong> instead of{' '}
+        <strong>{name}</strong> {later ? 'gets home by' : 'is available from'} <strong>{clockOn(suggestion.suggested, travelDate)}</strong> instead of{' '}
         {clockOn(suggestion.original, travelDate)}
       </p>
       <p className="suggestion-result">
-        Then you have {duration(suggestion.durationSeconds)} at {suggestion.station.name}, {clock(suggestion.start)} to {clockOn(suggestion.end, travelDate)}.
+        Result: {duration(suggestion.durationSeconds)} together at {suggestion.station.name}, {clock(suggestion.start)} to {clockOn(suggestion.end, travelDate)}.
       </p>
       {onReview ? (
         <button type="button" className="button primary" onClick={onReview}>

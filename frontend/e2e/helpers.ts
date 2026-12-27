@@ -80,6 +80,18 @@ export async function pickStation(page: Page, label: string, name: string) {
   await page.getByRole('option', { name, exact: true }).click();
 }
 
+/** The exact local time of a moment, with seconds only when there are any. Written again here, to check the page's own way. */
+export function exactTime(moment: string): string {
+  const [, hours, minutes, seconds] = /T(\d\d):(\d\d):(\d\d)/.exec(moment) ?? [];
+  return seconds === '00' ? `${hours}:${minutes}` : `${hours}:${minutes}:${seconds}`;
+}
+
+/** Reads "4 h 0 min 30 s" as seconds. */
+export function secondsIn(text: string): number {
+  const amount = (unit: string) => Number(new RegExp(`(\\d+) ${unit}\\b`).exec(text)?.[1] ?? 0);
+  return amount('h') * 3600 + amount('min') * 60 + amount('s');
+}
+
 export async function expectNoSidewaysScroll(page: Page) {
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(extra, 'pixels that the page is wider than the screen').toBeLessThanOrEqual(0);

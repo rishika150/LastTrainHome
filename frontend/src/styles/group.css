@@ -225,9 +225,25 @@
   margin: 0.4rem 0 0 -0.7rem;
 }
 
-/* Lines up the words of a button without a border with the text above it. */
+/* A single button stands beside a person, also on a phone. */
+.member-list > li:not(:has(.member-actions > :nth-child(2))) {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .member-list > li {
+    padding-block: 0.75rem;
+  }
+
+  .group-columns {
+    gap: 1.75rem;
+    margin-top: 1.25rem;
+  }
+}
+
+/* Lines up the words of a button without a border with the edge of the page. */
 @media (max-width: 40rem) {
   .member-actions .quiet:first-child {
-    margin-left: -0.7rem;
+    margin-right: -0.7rem;
   }
 }

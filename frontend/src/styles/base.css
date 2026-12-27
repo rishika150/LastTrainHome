@@ -171,28 +171,11 @@ main,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0 1.25rem;
-  padding-block: 0.35rem;
-  font-size: 0.9rem;
+  gap: 0 0.85rem;
+  min-height: 44px;
+  font-size: 0.875rem;
+  line-height: 1.35;
   color: var(--muted);
-}
-
-.dataset-bar p {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.75rem;
-}
-
-/* As high as the finished bar, which has three lines on a phone. */
-.loading-bar {
-  min-height: 55px;
-}
-
-@media (max-width: 40rem) {
-  .loading-bar {
-    min-height: 99px;
-  }
 }
 
 .dataset-bar.simulation {
@@ -204,7 +187,31 @@ main,
 }
 
 .dataset-bar .link-button {
+  margin-left: auto;
   color: inherit;
+  font-weight: 600;
+}
+
+@media (max-width: 40rem) {
+  /* Two lines, with the button beside both. */
+  .dataset-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    min-height: 56px;
+    font-size: 0.8125rem;
+  }
+
+  .dataset-bar .purpose {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* Large enough to touch, without pushing the second line down. */
+  .dataset-bar .link-button {
+    grid-area: 1 / 2;
+    margin-block: -12px;
+  }
 }
 
 main {

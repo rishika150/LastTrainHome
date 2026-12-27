@@ -68,7 +68,7 @@ test('interactions with a large group', async ({ page, browser }) => {
     () => page.getByRole('button', { name: 'Going home' }).click(),
     () => page.getByRole('button', { name: 'Going there' }).click(),
   ]);
-  await report(page, 'name every stop, and hide them', [() => page.getByLabel('Name every stop').click(), () => page.getByLabel('Name every stop').click()]);
+  await report(page, 'name every stop, and hide them', [() => page.getByLabel('Show all stops').click(), () => page.getByLabel('Show all stops').click()]);
 
   requests.length = 0;
   await page.getByRole('link', { name: 'The group' }).click();

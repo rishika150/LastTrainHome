@@ -67,7 +67,9 @@ e2e/           Browser tests
 
 1. Follow each journey away from the meeting. Journeys that use the same line between the same stations share a branch.
 2. Give each branch that ends its own row.
-3. Draw a station where branches join as a capsule across their rows.
+3. Give a station where branches join a marker on each of their rows, with a connector between them. The meeting has a target on one of them.
+
+On a phone, stations are closer together and long names take two lines.
 
 So lines never cross. The same station can appear twice when two journeys reach the meeting through it on different lines. The positions mean nothing geographically, and the page says so. Screen readers get the same journeys as sentences.
 

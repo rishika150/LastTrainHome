@@ -7,7 +7,7 @@ test('a host creates a plan and a friend joins in another browser with the link'
   await page.getByLabel('Day', { exact: true }).fill(DATE);
   await page.getByRole('button', { name: '1 h 30 min' }).click();
   await page.getByLabel('Your name').fill('Asha');
-  await pickStation(page, 'Setting off from', 'University');
+  await pickStation(page, 'Starting station', 'University');
   await page.getByRole('button', { name: 'Create plan and invite others' }).click();
 
   await expect(page.getByRole('heading', { name: 'Tuesday, 16 March 2027' })).toBeVisible();
@@ -18,9 +18,9 @@ test('a host creates a plan and a friend joins in another browser with the link'
   await friend.goto(link);
   await expect(friend.getByText('for at least 1 h 30 min')).toBeVisible();
   await friend.getByLabel('Your name').fill('Chitra');
-  await pickStation(friend, 'Setting off from', 'South Depot');
-  await friend.getByLabel('I go home to a different station').check();
-  await pickStation(friend, 'Going home to', 'Hostel Road');
+  await pickStation(friend, 'Starting station', 'South Depot');
+  await friend.getByLabel('My home station is different').check();
+  await pickStation(friend, 'Home station', 'Hostel Road');
   await friend.getByLabel('Must be home by').fill('00:20');
   await expect(friend.getByLabel('The next day, Wed 17 Mar')).toBeChecked();
   await friend.getByRole('button', { name: 'Join plan' }).click();
@@ -87,7 +87,7 @@ test('someone changes their times, and quickly says that they are late', async (
 
   await page.getByRole('button', { name: 'Running late' }).click();
   await page.getByText('20 min', { exact: true }).click();
-  await expect(page.getByText('You would set off at 18:20 instead of 18:00.')).toBeVisible();
+  await expect(page.getByText('You would be available from 18:20 instead of 18:00.')).toBeVisible();
   await page.getByRole('button', { name: 'Save new time' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Everyone is out between 18:20 and 22:30.')).toBeVisible();
@@ -156,7 +156,7 @@ test('a host can manage a plan without taking part, and join later', async ({ pa
   await joinAs(browser, invitationUrl, BILAL);
   await page.getByRole('button', { name: 'Add yourself' }).click();
   await page.getByLabel('Your name').fill('bilal');
-  await pickStation(page, 'Setting off from', 'Museum');
+  await pickStation(page, 'Starting station', 'Museum');
   await page.getByRole('button', { name: 'Join plan' }).click();
   await expect(page.getByRole('alert')).toContainText('already uses that name');
   await page.getByLabel('Your name').fill('Asha');
@@ -193,7 +193,7 @@ test('invalid addresses, ended plans and a lost session are explained', async ({
 test('nothing is lost when the connection fails while creating a plan', async ({ page, context }) => {
   await page.goto('/');
   await page.getByLabel('Your name').fill('Asha');
-  await pickStation(page, 'Setting off from', 'Museum');
+  await pickStation(page, 'Starting station', 'Museum');
   let created = 0;
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.url().endsWith('/api/groups')) created++;

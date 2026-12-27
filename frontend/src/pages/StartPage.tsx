@@ -8,11 +8,15 @@ import { ExampleEvening } from '../components/ExampleEvening';
 import { Field } from '../components/Field';
 import { fieldErrors, focusFirstError, memberErrors, MemberFields, NEW_MEMBER, useSubmit } from '../components/MemberForm';
 import { Notice } from '../components/Notice';
+import { PlanLifetime } from '../components/PlanLifetime';
 import { SettingsFields, settingsErrors } from '../components/SettingsFields';
 import { useTimetable } from '../components/Timetable';
 import { invitationLinks, parseInvitation } from '../lib/invitation';
 import { recentPlans, rememberPlan } from '../lib/recentPlans';
 import { formatShortDate } from '../lib/time';
+
+/** The backend deletes a plan 48 hours after it was made. */
+const PLAN_LIFETIME = 48 * 60 * 60 * 1000;
 
 /** Today in Delhi, or the nearest day that the timetable covers. */
 function firstDate(from: string, until: string): string {
@@ -33,10 +37,20 @@ export function StartPage() {
       <div className="start-intro">
         <h1>Where can everyone meet?</h1>
         <p className="lead">
-          Say where each of you starts and when you must be home. We compare every station and show where you get the most time together,
-          with a train home for everyone.
+          Find the metro station that gives your group the most time together, with a train home for everyone.
         </p>
         <ExampleEvening />
+        <ol className="how">
+          <li>
+            <strong>Create a plan</strong> with the day and your own journey.
+          </li>
+          <li>
+            <strong>Send the invitation link.</strong> Everyone enters their own stations and times.
+          </li>
+          <li>
+            <strong>Compare the top meeting locations</strong> and see your trains there and back.
+          </li>
+        </ol>
       </div>
 
       <div className="start-form">
@@ -80,6 +94,7 @@ function CreateForm() {
   const [member, setMember] = useState<MemberDetails>(NEW_MEMBER);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const { busy, error, run } = useSubmit();
+  const [expiresAt] = useState(() => Date.now() + PLAN_LIFETIME);
   /** Creating and joining are two requests. If only the second fails, trying again must not make another plan. */
   const created = useRef<Group | null>(null);
 
@@ -123,6 +138,7 @@ function CreateForm() {
         <h2 id="you-heading">Your journey</h2>
         <MemberFields member={member} travelDate={settings.travelDate} errors={errors} onChange={setMember} />
       </section>
+      <PlanLifetime travelDate={settings.travelDate} expiresAt={expiresAt} />
       <button type="submit" className="button primary wide" disabled={busy || !dataset}>
         {busy ? 'Creating your plan…' : 'Create plan and invite others'}
       </button>

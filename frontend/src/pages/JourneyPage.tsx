@@ -7,7 +7,7 @@ import { Notice } from '../components/Notice';
 import { SchematicMap } from '../components/SchematicMap';
 import { changesText, stopsText } from '../lib/explain';
 import { lineColor } from '../lib/lines';
-import { clock, clockOn, dateOf, deadline, deadlineMinute, duration, formatShortDate, minuteOn } from '../lib/time';
+import { clock, clockOn, dateOf, deadline, duration, formatShortDate, secondsToSpare } from '../lib/time';
 import { CalculationProblem, useCalculatedPlan } from './ResultsPage';
 
 export function JourneyPage() {
@@ -61,7 +61,7 @@ export function JourneyPage() {
     <div className="journey-page">
       {back}
       {outdated && (
-        <Notice kind="warning" title="This journey is out of date" action={<button type="button" className="button" onClick={calculate}>Work it out again</button>}>
+        <Notice kind="warning" title="This journey is out of date" action={<button type="button" className="button" onClick={calculate}>Recalculate</button>}>
           <p>Someone has changed the plan since it was worked out.</p>
         </Notice>
       )}
@@ -127,7 +127,7 @@ function JourneySummary({ journey }: { journey: Journey }) {
   return (
     <dl className="journey-summary">
       <div>
-        <dt>Whole journey</dt>
+        <dt>Total journey time</dt>
         <dd>{duration(journey.durationSeconds)}</dd>
       </div>
       <div>
@@ -151,11 +151,11 @@ function JourneySummary({ journey }: { journey: Journey }) {
 }
 
 function Deadline({ journey, member, travelDate }: { journey: Journey; member: Member; travelDate: string }) {
-  const spare = Math.round((deadlineMinute(member) - minuteOn(journey.arrival, travelDate)) * 60);
+  const spare = secondsToSpare(journey.arrival, member, travelDate);
   if (journey.rides.length === 0) return null;
   return (
     <p className="deadline-line">
-      Home at <strong>{clockOn(journey.arrival, travelDate)}</strong>, {spare === 0 ? 'exactly at the deadline' : `${duration(spare)} before the deadline`} of{' '}
+      Home at <strong>{clockOn(journey.arrival, travelDate)}</strong>, {spare === 0 ? 'exactly at the deadline' : <strong>{duration(spare)} before the deadline</strong>} of{' '}
       {deadline(member, travelDate)}.
     </p>
   );
@@ -196,15 +196,12 @@ function RideStep({ ride, travelDate }: { ride: Ride; travelDate: string }) {
         <p>
           <LineChip line={ride.line} icon /> towards {ride.towards.name}
         </p>
-        <p className="hint">
-          Train {ride.tripId}
-          {otherDay && `, listed under ${formatShortDate(ride.serviceDate)}`}
-        </p>
-        {between.length > 0 ? (
-          <details>
-            <summary>
-              {stopsText(ride.stops.length - 1)}, {duration((Date.parse(last.arrival) - Date.parse(first.departure)) / 1000)}
-            </summary>
+        {otherDay && <p className="hint">Part of the {formatShortDate(ride.serviceDate)} timetable</p>}
+        <details>
+          <summary>
+            {stopsText(ride.stops.length - 1)}, {duration((Date.parse(last.arrival) - Date.parse(first.departure)) / 1000)}
+          </summary>
+          {between.length > 0 && (
             <ul>
               {between.map((stop) => (
                 <li key={stop.station.id}>
@@ -212,10 +209,9 @@ function RideStep({ ride, travelDate }: { ride: Ride; travelDate: string }) {
                 </li>
               ))}
             </ul>
-          </details>
-        ) : (
-          <p>1 stop, {duration((Date.parse(last.arrival) - Date.parse(first.departure)) / 1000)}</p>
-        )}
+          )}
+          <p className="hint">Timetable reference: {ride.tripId}</p>
+        </details>
       </div>
       <div className="ride-stop">
         <time dateTime={last.arrival}>{clockOn(last.arrival, travelDate)}</time>
@@ -232,7 +228,7 @@ const ChangeStep = ({ change }: { change: Change }) => (
       <strong>Change at {change.station.name}</strong>
     </p>
     <p>
-      <Footprints aria-hidden /> {duration(change.walkingSeconds)} walk to the other platform
+      <Footprints aria-hidden /> {duration(change.walkingSeconds)} walk
       {change.walkAssumed && <span className="tag assumed">assumed</span>}
     </p>
     <p>

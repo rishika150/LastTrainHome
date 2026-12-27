@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { ApiError } from '../api/client';
 import { messageFor } from '../api/messages';
 import type { MemberDetails } from '../api/types';
-import { addDays, deadline, deadlineMinute, duration, formatShortDate, minutesOf, startMinute } from '../lib/time';
+import { addDays, deadlineMinute, duration, formatShortDate, minutesOf, startMinute } from '../lib/time';
 import { Field } from './Field';
 import { Notice } from './Notice';
 import { StationPicker } from './StationPicker';
@@ -22,14 +22,14 @@ export const NEW_MEMBER: MemberDetails = {
 export function memberErrors(member: MemberDetails): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!member.name.trim()) errors.name = 'Enter a name that the others will recognise';
-  if (!member.originStationId) errors.originStationId = 'Choose the station you will set off from';
-  if (!member.homeStationId) errors.homeStationId = 'Choose the station you need to get home to';
-  if (!member.availableFrom) errors.availableFrom = 'Enter the time you can set off';
+  if (!member.originStationId) errors.originStationId = 'Choose your starting station';
+  if (!member.homeStationId) errors.homeStationId = 'Choose your home station';
+  if (!member.availableFrom) errors.availableFrom = 'Enter the time you are available from';
   if (!member.homeBy) errors.homeBy = 'Enter the time you must be home';
   else if (deadlineMinute(member) <= startMinute(member)) {
-    errors.homeBy = 'This is before you set off. If you mean the next morning, tick “The next day”';
+    errors.homeBy = 'This is before you are available. If you mean the next morning, tick “The next day”';
   } else if (deadlineMinute(member) - startMinute(member) > 24 * 60) {
-    errors.homeBy = 'This must be within 24 hours of setting off';
+    errors.homeBy = 'This must be within 24 hours of being available';
   }
   return errors;
 }
@@ -53,19 +53,20 @@ export function MemberFields({ member, travelDate, errors, onChange }: FieldsPro
 
   return (
     <>
-      <Field label="Your name" hint="A nickname is fine. The others will see it." error={errors.name}>
-        {(ids) => (
-          <input {...ids} type="text" maxLength={40} autoComplete="nickname" value={member.name} onChange={(event) => set({ name: event.target.value })} />
-        )}
-      </Field>
-
-      <StationPicker
-        label="Setting off from"
-        stations={stations}
-        value={member.originStationId}
-        error={errors.originStationId}
-        onChange={(id) => set(homeElsewhere ? { originStationId: id } : { originStationId: id, homeStationId: id })}
-      />
+      <div className="field-row stack">
+        <Field label="Your name" hint="A nickname others will recognise" error={errors.name}>
+          {(ids) => (
+            <input {...ids} type="text" maxLength={40} autoComplete="nickname" value={member.name} onChange={(event) => set({ name: event.target.value })} />
+          )}
+        </Field>
+        <StationPicker
+          label="Starting station"
+          stations={stations}
+          value={member.originStationId}
+          error={errors.originStationId}
+          onChange={(id) => set(homeElsewhere ? { originStationId: id } : { originStationId: id, homeStationId: id })}
+        />
+      </div>
       <label className="check">
         <input
           type="checkbox"
@@ -75,14 +76,14 @@ export function MemberFields({ member, travelDate, errors, onChange }: FieldsPro
             set({ homeStationId: event.target.checked ? '' : member.originStationId });
           }}
         />
-        I go home to a different station
+        My home station is different
       </label>
       {homeElsewhere && (
-        <StationPicker label="Going home to" stations={stations} value={member.homeStationId} error={errors.homeStationId} onChange={(id) => set({ homeStationId: id })} />
+        <StationPicker label="Home station" stations={stations} value={member.homeStationId} error={errors.homeStationId} onChange={(id) => set({ homeStationId: id })} />
       )}
 
       <div className="field-row">
-        <Field label="Can set off at" error={errors.availableFrom}>
+        <Field label="Available from" error={errors.availableFrom}>
           {(ids) => <input {...ids} type="time" value={member.availableFrom} onChange={(event) => set({ availableFrom: event.target.value })} />}
         </Field>
         <Field label="Must be home by" error={errors.homeBy}>
@@ -101,20 +102,21 @@ export function MemberFields({ member, travelDate, errors, onChange }: FieldsPro
           )}
         </Field>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={member.homeByNextDay} onChange={(event) => set({ homeByNextDay: event.target.checked })} />
-        The next day{travelDate && `, ${formatShortDate(addDays(travelDate, 1))}`}
-      </label>
-      {travelDate && window > 0 && window <= 24 * 60 && (
-        <p className="hint summary" aria-live="polite">
-          {member.availableFrom} on {formatShortDate(travelDate)} until {deadline(member, travelDate)}: {duration(window * 60)} including your journeys.
-        </p>
-      )}
-
+      <div className="next-day">
+        <label className="check">
+          <input type="checkbox" checked={member.homeByNextDay} onChange={(event) => set({ homeByNextDay: event.target.checked })} />
+          The next day{travelDate && `, ${formatShortDate(addDays(travelDate, 1))}`}
+        </label>
+        {window > 0 && window <= 24 * 60 && (
+          <p className="hint" aria-live="polite">
+            {duration(window * 60)} including travel
+          </p>
+        )}
+      </div>
       <details className="more">
-        <summary>Changing trains</summary>
+        <summary>Limit on changes</summary>
         <fieldset className="choices">
-          <legend>The most changes you want in each direction</legend>
+          <legend>Maximum changes in each direction</legend>
           {[0, 1, 2, 3].map((count) => (
             <label key={count}>
               <input type="radio" name="maxChanges" value={count} checked={member.maxChanges === count} onChange={() => set({ maxChanges: count })} />

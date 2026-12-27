@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Plan, Ride } from '../src/api/types';
-import { ASHA, BILAL, changeQuietly, CHITRA, DEV, expectNoSidewaysScroll, groupOf, member } from './helpers';
+import { ASHA, BILAL, changeQuietly, CHITRA, DEV, exactTime, expectNoSidewaysScroll, groupOf, member, secondsIn } from './helpers';
 
 test('shows exactly what the backend calculated, and follows the chosen station', async ({ page, browser }) => {
   const { id } = await groupOf(page, browser, [ASHA, BILAL, CHITRA, DEV]);
@@ -12,10 +12,19 @@ test('shows exactly what the backend calculated, and follows the chosen station'
 
   const choices = page.getByRole('list').filter({ has: page.getByRole('button', { name: new RegExp(first.station.name) }) }).getByRole('button');
   await expect(choices).toHaveCount(plan.recommendations.length);
-  for (const [index, choice] of plan.recommendations.entries()) await expect(choices.nth(index)).toContainText(choice.station.name);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${first.station.name}, ${first.start.slice(11, 16)} to ${first.end.slice(11, 16)}`);
-  await expect(page.getByText('Simulation · sample timetable')).toBeVisible();
-  await expect(page.getByText('The timetable gives no walking time for some of these changes.')).toBeVisible();
+  for (const [index, choice] of plan.recommendations.entries()) {
+    const card = choices.nth(index);
+    await expect(card).toContainText(choice.station.name);
+    await expect(card).toContainText(`${exactTime(choice.start)} – ${exactTime(choice.end)}`);
+    // Nothing is rounded: the length on the card is exactly the time between its start and end.
+    const length = secondsIn(await card.locator('.choice-duration').innerText());
+    expect(length).toBe(choice.durationSeconds);
+    expect(length).toBe((Date.parse(choice.end) - Date.parse(choice.start)) / 1000);
+    expect(secondsIn((await card.locator('.choice-facts').innerText()).split('Total')[0] ?? '')).toBe(choice.longestReservedSeconds);
+  }
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${first.station.name}, ${exactTime(first.start)} to ${exactTime(first.end)}`);
+  await expect(page.getByText('Simulation mode · Sample timetable')).toBeVisible();
+  await expect(page.getByText('Some changes have no published walking time.')).toBeVisible();
 
   await choices.nth(1).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(second.station.name);
@@ -41,8 +50,8 @@ test('gives each person their trains there and back', async ({ page, browser }) 
       const step = steps.nth(index);
       await expect(step).toContainText(ride.line.name);
       await expect(step).toContainText(`towards ${ride.towards.name}`);
-      await expect(step).toContainText(ride.stops[0]?.departure.slice(11, 16) ?? '?');
-      await expect(step).toContainText(ride.stops.at(-1)?.arrival.slice(11, 16) ?? '?');
+      await expect(step).toContainText(exactTime(ride.stops[0]?.departure ?? ''));
+      await expect(step).toContainText(exactTime(ride.stops.at(-1)?.arrival ?? ''));
       await expect(step).toContainText(ride.stops.at(-1)?.station.name ?? '?');
     }
   };
@@ -74,7 +83,7 @@ test('says what happens when a connection home is missed', async ({ page, browse
     await page.getByRole('button', { name: /Going home/ }).click();
     const missed = page.getByRole('region', { name: 'If a connection is missed' });
     if (itinerary === saved.itinerary) {
-      await expect(missed).toContainText(`be home at ${saved.missed.fallback.arrival.slice(11, 16)}`);
+      await expect(missed).toContainText(`be home at ${exactTime(saved.missed.fallback.arrival)}`);
     } else {
       await expect(missed).toContainText(`No later train gets ${itinerary.name} home by`);
     }
@@ -100,7 +109,7 @@ test('explains why nothing works, and lets people review a checked suggestion', 
 
   await page.getByRole('button', { name: 'Review this change' }).first().click();
   await expect(page.getByText('It counts only when you save.')).toBeVisible();
-  const field = page.getByLabel(mine.change === 'HOME_LATER' ? 'Must be home by' : 'Can set off at');
+  const field = page.getByLabel(mine.change === 'HOME_LATER' ? 'Must be home by' : 'Available from');
   await expect(field).toHaveValue(mine.suggested.slice(11, 16));
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByText('This result is out of date')).toHaveCount(0);
@@ -108,7 +117,7 @@ test('explains why nothing works, and lets people review a checked suggestion', 
   await page.getByRole('button', { name: 'Review this change' }).first().click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('This result is out of date')).toBeVisible();
-  await page.getByRole('button', { name: 'Work it out again' }).first().click();
+  await page.getByRole('button', { name: 'Recalculate' }).first().click();
   await expect(page.getByText('Best place to meet')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(mine.station.name);
 });
@@ -133,7 +142,7 @@ test('warns when the timetable covers only a part of the evening', async ({ page
   await page.goto(`/plans/${id}/results`);
   await expect(page.getByText('Best place to meet')).toBeVisible();
   await expect(page.getByText('Part of the time is not covered')).toBeVisible();
-  await page.getByRole('button', { name: 'About this timetable' }).click();
+  await page.getByRole('button', { name: 'Details about this timetable' }).click();
   await expect(page.getByText('Simulation. It does not describe a live service')).toBeVisible();
   await expect(page.getByText(/entrance and its platforms is not included/)).toBeVisible();
 });
@@ -148,7 +157,7 @@ test('a change makes the result out of date until it is worked out again', async
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.getByText('This result is out of date')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(before ?? '');
-  await page.getByRole('button', { name: 'Work it out again' }).first().click();
+  await page.getByRole('button', { name: 'Recalculate' }).first().click();
   await expect(page.getByText('This result is out of date')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(before ?? '');
 });
@@ -171,8 +180,8 @@ test('an answer that arrives after a change is marked as out of date', async ({ 
     },
     { times: 1 },
   );
-  await page.getByRole('button', { name: 'Work it out again' }).click();
-  await expect(page.getByRole('button', { name: 'Working it out…' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Recalculate' }).click();
+  await expect(page.getByRole('button', { name: 'Recalculating…' })).toBeDisabled();
   await answered;
   if (pages[0]) await changeQuietly(pages[0], id, { availableFrom: '20:00' });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -186,7 +195,7 @@ test('the way back and forth works on a phone', async ({ page, browser }) => {
   await page.goto(`/plans/${id}`);
   await page.getByRole('link', { name: 'Find where to meet' }).click();
   await page.getByRole('button', { name: 'Going home' }).click();
-  await page.getByLabel('Name every stop').check();
+  await page.getByLabel('Show all stops').check();
   await page.getByRole('button', { name: 'Larger' }).click();
   await expectNoSidewaysScroll(page);
   await page.getByRole('link', { name: 'See Bilal’s journey' }).click();
@@ -197,37 +206,40 @@ test('the way back and forth works on a phone', async ({ page, browser }) => {
   await expect(page.getByText('Best place to meet')).toBeVisible();
 });
 
-test('names on the map of a large group never cover each other or a station', async ({ page, browser }) => {
-  const origins = ['LIGHTHOUSE', 'NORTH_RIDGE', 'BOTANIC_GARDEN', 'CARGO_ROAD', 'EASTGATE', 'FISH_MARKET'];
-  const others = origins.map((origin, index) => member(`Person ${index + 3}`, origin, { homeBy: '23:30' }));
-  const { id } = await groupOf(page, browser, [ASHA, BILAL, ...others]);
-  await page.goto(`/plans/${id}/results`);
+for (const width of [1280, 390]) {
+  test(`names on the map of a large group never cover each other or a station at ${width} pixels`, async ({ page, browser }) => {
+  await page.setViewportSize({ width, height: 900 });
+    const origins = ['LIGHTHOUSE', 'NORTH_RIDGE', 'BOTANIC_GARDEN', 'CARGO_ROAD', 'EASTGATE', 'FISH_MARKET'];
+    const others = origins.map((origin, index) => member(index === 2 ? 'Someone with a remarkably long name' : `Person ${index + 3}`, origin, { homeBy: '23:30' }));
+    const { id } = await groupOf(page, browser, [ASHA, BILAL, ...others]);
+    await page.goto(`/plans/${id}/results`);
 
-  const collisions = () =>
-    page.locator('.schematic svg[role=img]').evaluate((svg) => {
-      const labels = [...svg.querySelectorAll('text')].map((text) => {
-        // Points along the middle of the words, on the screen, also for words at an angle.
-        const box = text.getBBox();
-        const matrix = text.getScreenCTM();
-        const points = Array.from({ length: 21 }, (_, step) => new DOMPoint(box.x + (box.width * step) / 20, box.y + box.height / 2).matrixTransform(matrix ?? undefined));
-        return { name: text.textContent, points, slanted: text.hasAttribute('transform'), box: text.getBoundingClientRect() };
+    const collisions = () =>
+      page.locator('.schematic svg[role=img]').evaluate((svg) => {
+        const labels = [...svg.querySelectorAll('text')].map((text) => {
+          // Points along the middle of the words, on the screen, also for words at an angle.
+          const box = text.getBBox();
+          const matrix = text.getScreenCTM();
+          const points = Array.from({ length: 21 }, (_, step) => new DOMPoint(box.x + (box.width * step) / 20, box.y + box.height / 2).matrixTransform(matrix ?? undefined));
+          return { name: text.textContent, points, slanted: text.hasAttribute('transform'), box: text.getBoundingClientRect() };
+        });
+        const stations = [...svg.querySelectorAll('g:not(.node-stop) > .station-shape')].map((rect) => rect.getBoundingClientRect());
+        const inside = (point: DOMPoint, box: DOMRect) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom;
+        return labels.flatMap((label) => [
+          ...stations.filter((box) => label.points.some((point) => inside(point, box))).map(() => `${label.name} covers a station`),
+          ...labels
+            .filter((other) => other !== label && !other.slanted && label.points.some((point) => inside(point, other.box)))
+            .map((other) => `${label.name} covers ${other.name}`),
+        ]);
       });
-      const stations = [...svg.querySelectorAll('g:not(.node-stop) > rect')].map((rect) => rect.getBoundingClientRect());
-      const inside = (point: DOMPoint, box: DOMRect) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom;
-      return labels.flatMap((label) => [
-        ...stations.filter((box) => label.points.some((point) => inside(point, box))).map(() => `${label.name} covers a station`),
-        ...labels
-          .filter((other) => other !== label && !other.slanted && label.points.some((point) => inside(point, other.box)))
-          .map((other) => `${label.name} covers ${other.name}`),
-      ]);
-    });
 
-  for (const named of [false, true]) {
-    await page.getByLabel('Name every stop').setChecked(named);
-    for (const direction of ['Going there', 'Going home']) {
-      await page.getByRole('button', { name: direction }).click();
-      expect(await collisions(), `${direction}, every stop named: ${named}`).toEqual([]);
+    for (const named of [false, true]) {
+      await page.getByLabel('Show all stops').setChecked(named);
+      for (const direction of ['Going there', 'Going home']) {
+        await page.getByRole('button', { name: direction }).click();
+        expect(await collisions(), `${direction}, every stop named: ${named}`).toEqual([]);
+      }
     }
-  }
-  await page.locator('.schematic').screenshot({ path: 'test-results/screens/map-of-eight.png' });
-});
+    await page.locator('.schematic').screenshot({ path: `test-results/screens/map-of-eight-${width}.png` });
+  });
+}

@@ -36,7 +36,7 @@ services:
       SERVER_FORWARDHEADERSSTRATEGY: native
       TIMETABLE_FILE: /timetables/city-lines.zip
       TIMETABLE_MODE: SIMULATION
-      TIMETABLE_LABEL: Simulation · sample timetable
+      TIMETABLE_LABEL: Simulation mode · Sample timetable
       TIMETABLE_SOURCE: Fictional network made for this project
       TIMETABLE_ASSUMED_WALKING_SECONDS: 180
     volumes:

@@ -5,6 +5,7 @@ import { api, ApiError } from '../api/client';
 import { messageFor } from '../api/messages';
 import type { InvitationPreview } from '../api/types';
 import { MemberForm, NEW_MEMBER } from '../components/MemberForm';
+import { PlanLifetime } from '../components/PlanLifetime';
 import { parseInvitation } from '../lib/invitation';
 import { recentPlans, rememberPlan } from '../lib/recentPlans';
 import { duration, formatDate } from '../lib/time';
@@ -57,8 +58,9 @@ function Invitation({ groupId, secret }: { groupId: string; secret: string }) {
       </p>
       <p className="visibility">
         <Users aria-hidden />
-        <span>{preview.visibility}. The plan is deleted after 48 hours.</span>
+        <span>{preview.visibility}.</span>
       </p>
+      <PlanLifetime travelDate={preview.travelDate} expiresAt={preview.expiresAt} made />
       <MemberForm
         initial={NEW_MEMBER}
         travelDate={preview.travelDate}

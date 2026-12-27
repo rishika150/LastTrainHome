@@ -92,7 +92,7 @@ export function RunningLateDialog({ member, onClose }: { member: Member; onClose
       >
         {error !== null && <Notice kind="error">{messageFor(error)}</Notice>}
         <fieldset className="choices">
-          <legend>How much later can you set off?</legend>
+          <legend>How late are you?</legend>
           {DELAYS.map((minutes) => (
             <label key={minutes}>
               <input type="radio" name="delay" checked={delay === minutes} onChange={() => setDelay(minutes)} />
@@ -103,7 +103,7 @@ export function RunningLateDialog({ member, onClose }: { member: Member; onClose
         <p aria-live="polite">
           {possible ? (
             <>
-              You would set off at <strong>{timeOf(minute)}</strong> instead of {member.availableFrom}.
+              You would be available from <strong>{timeOf(minute)}</strong> instead of {member.availableFrom}.
             </>
           ) : (
             'That leaves no time before you must be home. Change your deadline first.'

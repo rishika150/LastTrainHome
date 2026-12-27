@@ -35,7 +35,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "management.server.port=0", "web.frontend-url=http://localhost:5173", "web.secure-cookies=false",
     "web.create-limit=10000", "web.join-limit=10000", "web.plan-limit=10000", "groups.cleanup-interval=PT24H",
-    "timetable.mode=SIMULATION", "timetable.label=Simulation · sample timetable", "timetable.source=Test",
+    "timetable.mode=SIMULATION", "timetable.label=Simulation mode · Sample timetable", "timetable.source=Test",
     "timetable.assumed-walking-seconds=180"})
 @Import(ApiTest.Setup.class)
 abstract class ApiTest {

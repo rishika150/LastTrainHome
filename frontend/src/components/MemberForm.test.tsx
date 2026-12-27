@@ -27,14 +27,14 @@ it('understands that a time after midnight is on the next day', () => {
   show(ASHA, vi.fn());
   fireEvent.change(screen.getByLabelText('Must be home by'), { target: { value: '00:30' } });
   expect(screen.getByLabelText(/The next day, Sat 16 Jan/)).toBeChecked();
-  expect(screen.getByText(/until 00:30 \(Sat 16 Jan\): 6 h 30 min/)).toBeVisible();
+  expect(screen.getByText('6 h 30 min including travel')).toBeVisible();
 });
 
 it('allows a deadline up to exactly 24 hours later', () => {
   const nextDay = { ...ASHA, homeByNextDay: true };
   expect(memberErrors({ ...nextDay, homeBy: '18:00' })).toEqual({});
   expect(memberErrors({ ...nextDay, homeBy: '18:01' }).homeBy).toMatch(/24 hours/);
-  expect(memberErrors({ ...ASHA, homeBy: '18:00' }).homeBy).toMatch(/before you set off/);
+  expect(memberErrors({ ...ASHA, homeBy: '18:00' }).homeBy).toMatch(/before you are available/);
 });
 
 it('sends once however often the button is pressed, and keeps the entries when that fails', async () => {

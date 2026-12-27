@@ -9,17 +9,15 @@ export function DatasetBar() {
   const [open, setOpen] = useState(false);
   if (!dataset) {
     // Takes its place from the start, so that the page does not move when the timetable has loaded.
-    return error === null ? <div className="dataset-bar loading-bar">Loading the timetable…</div> : null;
+    return error === null ? <div className="dataset-bar">Loading the timetable…</div> : null;
   }
 
   return (
     <aside className={dataset.simulation ? 'dataset-bar simulation' : 'dataset-bar'} aria-label="Timetable in use">
-      <p>
-        <strong>{dataset.label}</strong>
-        {dataset.simulation && <span>These trains are not real, so do not travel by them.</span>}
-      </p>
+      <strong>{dataset.label}</strong>
+      {dataset.simulation && <span className="purpose">For demonstration only. Do not use for actual travel.</span>}
       <button type="button" className="link-button" onClick={() => setOpen(true)}>
-        About this timetable
+        Details<span className="visually-hidden"> about this timetable</span>
       </button>
       {open && (
         <Dialog title="About this timetable" onClose={() => setOpen(false)}>

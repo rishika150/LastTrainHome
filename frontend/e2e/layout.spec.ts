@@ -5,6 +5,7 @@ import { ASHA, BILAL, CHITRA, DEV, expectNoSidewaysScroll, groupOf } from './hel
 const SCREENS = [
   { width: 360, height: 740 },
   { width: 390, height: 844 },
+  { width: 430, height: 932 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },

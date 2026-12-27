@@ -19,8 +19,12 @@ export function addDays(date: string, days: number): string {
   return result.toISOString().slice(0, 10);
 }
 
-/** The backend sends times with their own offset, so the written clock time is the local one. */
-export const clock = (moment: string) => moment.slice(11, 16);
+/**
+ * The backend sends times with their own offset, so the written clock time is the local one. Times are
+ * never rounded. Seconds appear when there are any, because otherwise start, end and length would not
+ * add up, and a train would seem to leave earlier or arrive sooner than it does.
+ */
+export const clock = (moment: string) => (moment.slice(16, 19) === ':00' ? moment.slice(11, 16) : moment.slice(11, 19));
 export const dateOf = (moment: string) => moment.slice(0, 10);
 
 /** "00:40 (Sat 16 Jan)" when the moment is not on the travel date, and "18:30" when it is. */
@@ -30,18 +34,43 @@ export function clockOn(moment: string, travelDate: string): string {
 
 const secondsBetween = (from: string, until: string) => (Date.parse(until) - Date.parse(from)) / 1000;
 
-/** "1 h 30 min", "45 min" or "2 h". Seconds are left out from an hour on, unless the exact time matters. */
-export function duration(seconds: number, exact = false): string {
+/** "1 h 30 min", "45 min", "2 h" or, when there are seconds, "4 h 0 min 30 s". Nothing is rounded away. */
+export function duration(seconds: number): string {
   const total = Math.abs(Math.round(seconds));
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const rest = total % 60;
   const parts = [];
   if (hours) parts.push(`${hours} h`);
-  if (minutes) parts.push(`${minutes} min`);
-  if (rest && (exact || !hours)) parts.push(`${rest} s`);
+  if (minutes || (hours && rest)) parts.push(`${minutes} min`);
+  if (rest) parts.push(`${rest} s`);
   return parts.join(' ') || '0 min';
 }
+
+/** What is left between an arrival and a deadline. It is negative when the deadline has passed. */
+export function secondsToSpare(arrival: string, member: Pick<MemberDetails, 'homeBy' | 'homeByNextDay'>, travelDate: string): number {
+  return Math.round(deadlineMinute(member) * 60 - minuteOn(arrival, travelDate) * 60);
+}
+
+const momentFormat = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Asia/Kolkata',
+});
+
+/** "Tue 29 Dec at 23:16", in the time zone of the timetable, for a moment such as the end of a plan. */
+export function formatMoment(moment: string | number): string {
+  const parts = Object.fromEntries(momentFormat.formatToParts(new Date(moment)).map((part) => [part.type, part.value]));
+  return `${parts.weekday} ${parts.day} ${parts.month} at ${parts.hour}:${parts.minute}`;
+}
+
+/** Whether the day of a meeting is not over yet at a moment. */
+export const endsAfter = (travelDate: string, moment: string | number) =>
+  Date.parse(`${addDays(travelDate, 1)}T00:00:00+05:30`) > new Date(moment).getTime();
 
 export function minutesOf(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));

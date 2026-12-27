@@ -2,7 +2,7 @@
 
 Checked on 27 December 2026.
 
-**Decision: use the synthetic timetable, labelled "Simulation · sample timetable".** None of the Delhi feeds found meets the requirements below for scheduled results. This does not affect the engine or the user flow.
+**Decision: use the synthetic timetable, labelled "Simulation mode · Sample timetable".** None of the Delhi feeds found meets the requirements below for scheduled results. This does not affect the engine or the user flow.
 
 ## What was found
 

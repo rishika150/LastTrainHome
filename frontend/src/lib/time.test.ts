@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, clock, clockOn, deadline, deadlineMinute, duration, formatDate, hourMarks, minuteOn, timeOf } from './time';
+import {
+  addDays,
+  clock,
+  clockOn,
+  deadline,
+  deadlineMinute,
+  duration,
+  endsAfter,
+  formatDate,
+  formatMoment,
+  hourMarks,
+  minuteOn,
+  secondsToSpare,
+  timeOf,
+} from './time';
 
 describe('times', () => {
   it('shows the clock time that the backend sent, whatever the time zone of the browser', () => {
@@ -8,7 +22,7 @@ describe('times', () => {
   });
 
   it('adds the date when a time is after midnight', () => {
-    expect(clockOn('2027-01-15T23:59:59+05:30', '2027-01-15')).toBe('23:59');
+    expect(clockOn('2027-01-15T23:59:59+05:30', '2027-01-15')).toBe('23:59:59');
     expect(clockOn('2027-01-16T00:00:00+05:30', '2027-01-15')).toBe('00:00 (Sat 16 Jan)');
   });
 
@@ -30,14 +44,38 @@ describe('times', () => {
     [90, '1 min 30 s'],
     [3600, '1 h'],
     [5400, '1 h 30 min'],
-    [7230, '2 h'],
+    [7230, '2 h 0 min 30 s'],
+    [3601, '1 h 0 min 1 s'],
+    [3599, '59 min 59 s'],
   ])('writes %i seconds as %s', (seconds, text) => {
     expect(duration(seconds)).toBe(text);
   });
 
-  it('keeps the seconds of a long time when figures have to add up', () => {
-    expect(duration(13_650, true)).toBe('3 h 47 min 30 s');
-    expect(duration(13_650)).toBe('3 h 47 min');
+  // Three meetings of the sample timetable, which looked contradictory while their seconds were hidden.
+  it.each([
+    ['2027-03-19T18:44:00+05:30', '2027-03-19T22:44:30+05:30', '18:44', '22:44:30', '4 h 0 min 30 s'],
+    ['2027-03-19T18:48:30+05:30', '2027-03-19T22:49:00+05:30', '18:48:30', '22:49', '4 h 0 min 30 s'],
+    ['2027-03-19T18:40:30+05:30', '2027-03-19T22:40:00+05:30', '18:40:30', '22:40', '3 h 59 min 30 s'],
+  ])('shows a start, an end and a length that add up (%s)', (start, end, shownStart, shownEnd, length) => {
+    expect([clock(start), clock(end)]).toEqual([shownStart, shownEnd]);
+    expect(duration((Date.parse(end) - Date.parse(start)) / 1000)).toBe(length);
+  });
+
+  it('counts what is left before a deadline to the second, also after midnight', () => {
+    const evening = { homeBy: '23:15', homeByNextDay: false };
+    expect(secondsToSpare('2027-03-19T23:06:30+05:30', evening, '2027-03-19')).toBe(510);
+    expect(secondsToSpare('2027-03-19T23:15:00+05:30', evening, '2027-03-19')).toBe(0);
+    expect(secondsToSpare('2027-03-19T23:15:01+05:30', evening, '2027-03-19')).toBe(-1);
+    const night = { homeBy: '00:30', homeByNextDay: true };
+    expect(secondsToSpare('2027-03-19T23:59:59+05:30', night, '2027-03-19')).toBe(1801);
+    expect(secondsToSpare('2027-03-20T00:29:30+05:30', night, '2027-03-19')).toBe(30);
+  });
+
+  it('gives the end of a plan in the time zone of the timetable', () => {
+    // Still the 29th in UTC, and already the 30th in Delhi.
+    expect(formatMoment('2026-12-29T18:45:10.123456Z')).toBe('Wed 30 Dec at 00:15');
+    expect(endsAfter('2026-12-29', '2026-12-29T18:29:59Z')).toBe(true);
+    expect(endsAfter('2026-12-29', '2026-12-29T18:30:00Z')).toBe(false);
   });
 
   it('never labels so many hours that they would overlap', () => {

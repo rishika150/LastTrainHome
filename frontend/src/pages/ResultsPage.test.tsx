@@ -10,7 +10,7 @@ import { ResultsPage } from './ResultsPage';
 
 const dataset: Dataset = {
   version: 'v1',
-  label: 'Simulation · sample timetable',
+  label: 'Simulation mode · Sample timetable',
   simulation: true,
   source: 'Test',
   feedVersion: null,
@@ -103,7 +103,7 @@ it('reads the group again only when a different one was planned', async () => {
   // Someone changed the group before the next calculation started.
   vi.mocked(api.plan).mockResolvedValue(plan('UNREACHABLE', { revision: 4 }));
   vi.mocked(api.readGroup).mockResolvedValue({ ...group, revision: 4 });
-  await userEvent.click(screen.getByRole('button', { name: 'Work it out again' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Recalculate' }));
   expect(await screen.findByRole('heading', { name: 'No station works for everyone' })).toBeVisible();
   expect(api.readGroup).toHaveBeenCalledTimes(2);
   expect(screen.queryByText('This result is out of date')).toBeNull();

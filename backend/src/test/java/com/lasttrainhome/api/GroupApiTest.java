@@ -326,7 +326,7 @@ class GroupApiTest extends ApiTest {
 
         JsonNode dataset = browser().get("/api/dataset").body();
         assertTrue(dataset.get("simulation").asBoolean());
-        assertEquals("Simulation · sample timetable", dataset.get("label").asString());
+        assertEquals("Simulation mode · Sample timetable", dataset.get("label").asString());
         assertEquals("park-lake-8-trips", dataset.get("feedVersion").asString());
         assertEquals(all.get("datasetVersion"), dataset.get("version"));
     }

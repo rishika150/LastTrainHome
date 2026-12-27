@@ -31,16 +31,16 @@ export function SettingsFields({ settings, errors, onChange }: Props) {
 
   return (
     <>
-      <Field label="Day" error={errors.travelDate} hint={settings.travelDate ? formatDate(settings.travelDate) : !dataset && error === null ? 'Loading the timetable…' : undefined}>
-        {(ids) => (
-          <input {...ids} type="date" min={dataset?.coveredFrom} max={dataset?.coveredUntil} value={settings.travelDate} onChange={(event) => set({ travelDate: event.target.value })} />
-        )}
-      </Field>
-      <div className="lengths">
+      <div className="settings-row">
+        <Field label="Day" error={errors.travelDate} hint={settings.travelDate ? formatDate(settings.travelDate) : !dataset && error === null ? 'Loading the timetable…' : undefined}>
+          {(ids) => (
+            <input {...ids} type="date" min={dataset?.coveredFrom} max={dataset?.coveredUntil} value={settings.travelDate} onChange={(event) => set({ travelDate: event.target.value })} />
+          )}
+        </Field>
         <Field
-          label="Shortest useful time together, in minutes"
+          label="Minimum meeting duration (minutes)"
           error={errors.minimumMinutes}
-          hint={minutes >= 60 && minutes <= 720 ? `That is ${duration(minutes * 60)}.` : undefined}
+          hint={minutes > 60 && minutes <= 720 && !COMMON_LENGTHS.includes(minutes) ? duration(minutes * 60) : undefined}
         >
           {(ids) => (
             <input
@@ -54,17 +54,17 @@ export function SettingsFields({ settings, errors, onChange }: Props) {
             />
           )}
         </Field>
-        <div className="quick" role="group" aria-label="Common lengths">
-          {COMMON_LENGTHS.map((length) => (
-            <button key={length} type="button" aria-pressed={minutes === length} onClick={() => set({ minimumMinutes: length })}>
-              {duration(length * 60)}
-            </button>
-          ))}
-        </div>
+      </div>
+      <div className="quick" role="group" aria-label="Common durations">
+        {COMMON_LENGTHS.map((length) => (
+          <button key={length} type="button" aria-pressed={minutes === length} onClick={() => set({ minimumMinutes: length })}>
+            {duration(length * 60)}
+          </button>
+        ))}
       </div>
       <details className="more">
-        <summary>Extra time for changing trains</summary>
-        <Field label="Minutes to add to every change" error={errors.bufferMinutes} hint="It comes on top of the walk between platforms, and applies to everyone.">
+        <summary>Extra time for each change</summary>
+        <Field label="Minutes added to every change" error={errors.bufferMinutes} hint="It comes on top of the walk between platforms, and applies to everyone.">
           {(ids) => (
             <select {...ids} value={settings.bufferMinutes} onChange={(event) => set({ bufferMinutes: Number(event.target.value) })}>
               {Array.from({ length: 11 }, (_, count) => (

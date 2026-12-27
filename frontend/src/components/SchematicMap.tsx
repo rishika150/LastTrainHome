@@ -3,12 +3,15 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Itinerary, StationRef } from '../api/types';
 import { names } from '../lib/explain';
 import { lineColor } from '../lib/lines';
-import { type Direction, layOut } from '../lib/schematic';
+import { type Direction, layOut, type SchematicNode, shortNames } from '../lib/schematic';
 
-const ROW_GAP = 86;
+const ROW_GAP = 78;
+/** On a phone, names take two lines. */
+const ROW_GAP_COMPACT = 92;
+const COMPACT_BELOW = 560;
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 /** Below this, the names of stations would be too small to read, so the map scrolls instead. */
-const SMALLEST_FIT = 0.88;
+const SMALLEST_FIT = 0.78;
 
 interface Props {
   itineraries: Itinerary[];
@@ -28,13 +31,17 @@ export function SchematicMap({ itineraries, station, highlight, direction: fixed
   const viewport = useRef<HTMLDivElement>(null);
   const title = useId();
   const direction = fixed ?? chosen;
+  const compact = available > 0 && available < COMPACT_BELOW;
 
   // The names of stops are written at an angle above the line, so the longest one decides how much room they need.
   const slanted = useMemo(() => {
     const stops = itineraries.flatMap((each) => each[direction].rides.flatMap((ride) => ride.stops));
     return showStops ? Math.max(0, ...stops.map((stop) => stop.station.name.length)) * 5.5 : 0;
   }, [itineraries, direction, showStops]);
-  const map = useMemo(() => layOut(itineraries, direction, station, ROW_GAP + slanted), [itineraries, direction, station, slanted]);
+  const map = useMemo(
+    () => layOut(itineraries, direction, station, { rowGap: (compact ? ROW_GAP_COMPACT : ROW_GAP) + slanted, compact, highlight }),
+    [itineraries, direction, station, slanted, compact, highlight],
+  );
   const extra = showStops ? 18 : 0;
   const fit = available ? Math.min(1.3, Math.max(SMALLEST_FIT, available / map.width)) : 1;
   const scale = zoom ?? fit;
@@ -61,7 +68,8 @@ export function SchematicMap({ itineraries, station, highlight, direction: fixed
     const next = by === 1 ? ZOOMS.find((each) => each > scale + 0.01) : ZOOMS.findLast((each) => each < scale - 0.01);
     if (next) setZoom(next);
   };
-  const faded = (memberIds: string[]) => (highlight && !memberIds.includes(highlight) ? 'faded' : undefined);
+  const isFaded = (memberIds: string[]) => highlight !== undefined && !memberIds.includes(highlight);
+  const faded = (name: string, memberIds: string[]) => (isFaded(memberIds) ? `${name} faded` : name);
   const describe = itineraries
     .map((itinerary) => {
       const journey = itinerary[direction];
@@ -87,7 +95,7 @@ export function SchematicMap({ itineraries, station, highlight, direction: fixed
         )}
         <label className="check">
           <input type="checkbox" checked={showStops} onChange={(event) => setShowStops(event.target.checked)} />
-          Name every stop
+          Show all stops
         </label>
         <div className="zoom" role="group" aria-label="Size of the map">
           <button type="button" className="icon-button" aria-label="Smaller" disabled={scale <= (ZOOMS[0] ?? 0)} onClick={() => step(-1)}>
@@ -106,7 +114,7 @@ export function SchematicMap({ itineraries, station, highlight, direction: fixed
 
       {/* The area scrolls when the map is wider than the page, so the keyboard must be able to reach it. */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div className="schematic-view" ref={viewport} tabIndex={scrolls ? 0 : undefined} role="group" aria-label="Map of the journeys">
+      <div className={compact ? 'schematic-view compact' : 'schematic-view'} ref={viewport} tabIndex={scrolls ? 0 : undefined} role="group" aria-label="Map of the journeys">
         <svg
           width={map.width * scale}
           height={(map.height + slanted + extra) * scale}
@@ -115,52 +123,60 @@ export function SchematicMap({ itineraries, station, highlight, direction: fixed
           aria-labelledby={title}
         >
           <title id={title}>{`${describe}.`}</title>
-          {map.edges.map((edge) => (
-            <line
-              key={`${edge.line.id}-${edge.from}-${edge.y}`}
-              className={faded(edge.memberIds)}
-              x1={edge.from}
-              x2={edge.to}
-              y1={edge.y}
-              y2={edge.y}
-              stroke={lineColor(edge.line)}
-              strokeWidth="8"
-            />
-          ))}
+          {/* The chosen journey is drawn last, so that nothing covers it. */}
+          {[...map.edges]
+            .sort((a, b) => Number(!isFaded(a.memberIds)) - Number(!isFaded(b.memberIds)))
+            .map((edge) => (
+              <line
+                key={`${edge.line.id}-${edge.from}-${edge.y}`}
+                className={faded('track', edge.memberIds)}
+                x1={edge.from}
+                x2={edge.to}
+                y1={edge.y}
+                y2={edge.y}
+                stroke={lineColor(edge.line)}
+              />
+            ))}
           {!showStops &&
             map.runs.map((run) => (
-              <text key={`${run.line.id}-${run.from}-${run.y}`} className={`line-name ${faded(run.memberIds) ?? ''}`} x={(run.from + run.to) / 2} y={run.y - 13} textAnchor="middle">
+              <text key={`${run.line.id}-${run.from}-${run.y}`} className={faded('line-name', run.memberIds)} x={(run.from + run.to) / 2} y={run.y - 12} textAnchor="middle">
                 {run.line.name}
               </text>
             ))}
-          {map.nodes.map((node) => {
-            const radius = node.kind === 'meeting' ? 13 : node.kind === 'stop' ? 3.5 : 8;
-            const label = node.kind === 'stop' ? showStops : true;
-            return (
-              <g key={`${node.station.id}-${node.x}-${node.top}`} className={[`node-${node.kind}`, faded(node.memberIds)].filter(Boolean).join(' ')}>
-                <rect x={node.x - radius} y={node.top - radius} width={radius * 2} height={node.bottom - node.top + radius * 2} rx={radius} />
-                {label && node.kind === 'stop' && (
+          {map.nodes.map((node) => (
+            <g key={`${node.station.id}-${node.x}-${node.top}`} className={faded(`node-${node.kind}`, node.memberIds)}>
+              {node.rows.length > 1 && (
+                <>
+                  <line className="connector station-shape" x1={node.x} x2={node.x} y1={node.top} y2={node.bottom} />
+                  {node.kind !== 'meeting' && <line className="connector-inside" x1={node.x} x2={node.x} y1={node.top} y2={node.bottom} />}
+                </>
+              )}
+              {node.rows.map((row) => (
+                <circle key={row} className="platform-mark station-shape" cx={node.x} cy={row} r={node.kind === 'stop' ? 3 : 7} />
+              ))}
+              {node.kind === 'meeting' ? (
+                <Meeting node={node} y={map.meetingY} outbound={direction === 'outbound'} compact={compact} />
+              ) : node.kind === 'stop' ? (
+                showStops && (
                   // At the end nearer to the meeting, a station can cover the rows above, so the names lean the other way.
                   <text
-                    transform={`translate(${node.x} ${node.top - 12}) rotate(${direction === 'outbound' ? 45 : -45})`}
+                    transform={`translate(${node.x} ${node.top - 11}) rotate(${direction === 'outbound' ? 45 : -45})`}
                     textAnchor={direction === 'outbound' ? 'end' : 'start'}
                   >
                     {node.station.name}
                   </text>
-                )}
-                {label && node.kind !== 'stop' && (
-                  <text x={node.x} y={node.bottom + radius + 16} textAnchor="middle">
-                    {node.station.name}
-                  </text>
-                )}
-                {node.people.length > 0 && (
-                  <text className="people" x={node.x} y={showStops ? node.bottom + radius + 34 : node.top - radius - 9} textAnchor="middle">
-                    {names(node.people)}
-                  </text>
-                )}
-              </g>
-            );
-          })}
+                )
+              ) : (
+                <Label name={node.station.name} x={node.x} y={node.bottom + 24} compact={compact} />
+              )}
+              {node.kind !== 'meeting' && node.people.length > 0 && (
+                // People have a level of their own above the names of lines or, with all stops, below the station.
+                <text className="people" x={node.x} y={showStops ? node.bottom + 42 + 15 * (labelLines(node.station.name, compact).length - 1) : node.top - 28} textAnchor="middle">
+                  {shortNames(node.people, compact)}
+                </text>
+              )}
+            </g>
+          ))}
         </svg>
       </div>
       <figcaption>
@@ -170,12 +186,77 @@ export function SchematicMap({ itineraries, station, highlight, direction: fixed
               <i className="key-line" style={{ background: lineColor(line) }} /> {line.name}
             </li>
           ))}
-          <li>
-            <i className="key-meeting" /> Meeting at {station.name}
-          </li>
         </ul>
-        <p className="hint">A diagram of these journeys only. Distances and directions are not to scale.</p>
+        <ul className="legend" aria-label="Symbols on this map">
+          <li>
+            <i className="key-meeting" /> Meeting point
+          </li>
+          <li>
+            <i className="key-end" /> {direction === 'outbound' ? 'Starting station' : 'Home station'}
+          </li>
+          {map.nodes.some((node) => node.kind === 'interchange') && (
+            <li>
+              <i className="key-interchange" /> Change of train
+            </li>
+          )}
+          {highlight !== undefined && itineraries.length > 1 && (
+            <li>
+              <i className="key-other" /> Other people’s routes
+            </li>
+          )}
+        </ul>
+        <p className="hint">Schematic of these journeys only. Not to scale and not geographic.</p>
       </figcaption>
     </figure>
   );
+}
+
+/** A target on the meeting station, with its name on the side where no line can be. */
+function Meeting({ node, y, outbound, compact }: { node: SchematicNode; y: number; outbound: boolean; compact: boolean }) {
+  const side = outbound ? 1 : -1;
+  return (
+    <>
+      <circle className="meeting-mark station-shape" cx={node.x} cy={y} r="13" />
+      <circle className="meeting-ring" cx={node.x} cy={y} r="6" />
+      {compact ? (
+        <Label name={node.station.name} x={node.x} y={y + 31} compact />
+      ) : (
+        <text x={node.x + side * 24} y={y + 6} textAnchor={outbound ? 'start' : 'end'}>
+          {node.station.name}
+        </text>
+      )}
+      {node.people.length > 0 && (
+        <text
+          className="people"
+          x={compact ? node.x : node.x + side * 24}
+          y={compact ? node.top - 28 : y + 24}
+          textAnchor={compact ? 'middle' : outbound ? 'start' : 'end'}
+        >
+          {shortNames(node.people, compact)}
+        </text>
+      )}
+    </>
+  );
+}
+
+/** The name of a station, centered. On a phone it takes two lines when it has several words. */
+function Label({ name, x, y, compact }: { name: string; x: number; y: number; compact: boolean }) {
+  const lines = labelLines(name, compact);
+  return (
+    <text x={x} y={y} textAnchor="middle">
+      {lines.map((line, index) => (
+        <tspan key={line} x={x} dy={index === 0 ? 0 : 15}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+/** On a phone, a long name is split at the space nearest to its middle. */
+function labelLines(name: string, compact: boolean): string[] {
+  const spaces = [...name].flatMap((letter, index) => (letter === ' ' ? [index] : []));
+  if (!compact || name.length <= 9 || spaces.length === 0) return [name];
+  const middle = spaces.reduce((best, each) => (Math.abs(each - name.length / 2) < Math.abs(best - name.length / 2) ? each : best));
+  return [name.slice(0, middle), name.slice(middle + 1)];
 }

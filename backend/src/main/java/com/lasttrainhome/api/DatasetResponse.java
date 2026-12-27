@@ -10,7 +10,7 @@ import java.util.List;
 @Schema(description = "The timetable that answers are based on")
 record DatasetResponse(
         @Schema(description = "Identifies the data together with its settings", example = "5f0c1d9e7a3b2c44") String version,
-        @Schema(example = "Simulation · sample timetable") String label,
+        @Schema(example = "Simulation mode · Sample timetable") String label,
         @Schema(description = "Whether this is anything other than a checked, real timetable. Always show it") boolean simulation,
         @Schema(example = "Fictional timetable in this repository") String source,
         @Schema(example = "park-lake-8-trips", nullable = true) String feedVersion,
