@@ -2,6 +2,20 @@
 
 How long planning takes, what made it faster, and what did not help. Every figure was measured on one laptop with synthetic timetables. They show how the versions compare. They do not predict the speed of a deployment, and no real timetable was used.
 
+## In short
+
+At 300 stations, with every percentage and factor calculated from the tables below:
+
+| Compared | Before | After | Change |
+|---|---|---|---|
+| Searches needed for eight people | 4,784 | 16 | 299 times fewer |
+| Time for those searches | 1,154 ms | 29.1 ms | 39.7 times faster |
+| A whole plan for eight people, nothing cached | 447 ms | 88.4 ms | 5.1 times faster |
+| Plans per second through the API, four users | 8.7 | 210.9 | 24 times as many |
+| p95 of asking for the same plan again, four users | 734.5 ms | 13.1 ms | 98.2% lower |
+
+The first two compare one search for each station with one search for all of them. The last two depend on the cache, which answered most searches in this test.
+
 ## Method
 
 | | |
@@ -14,6 +28,7 @@ How long planning takes, what made it faster, and what did not help. Every figur
 
 - Both versions ran the same benchmarks with the same settings and seeds. A ± is JMH's 99.9% confidence interval.
 - After the timings, only the estimate of a graph's memory was corrected, from 60 to 48 bytes for each event. It decides how many graphs the cache keeps, and does not affect a calculation.
+- Later, the queue's entries got one more bit for the time, so that windows of up to two days are safe. One quick run of a single search at 300 stations gave 1.14 ms forwards and 2.62 ms backwards, which is no slower than the results below. The other timings were not repeated.
 - Importing happens once for each timetable, so it is measured apart from requests.
 - Results are returned to JMH, or given to its `Blackhole`, so that the compiler cannot leave the work out.
 - Other programs were open, but idle. Load generator, application and database shared one machine, which lowers the throughput.
@@ -243,7 +258,7 @@ Refusals are the `PLANNER_BUSY` answers of an application that calculates at mos
 
 - p99 is given only for at least 300 requests.
 - The levels ran one after another, so both versions had warmed up for a minute before the four users came. Starting cold with four users, the new version made 158 plans per second in the first 20 seconds, with a p95 of 32 ms for a repeated plan.
-- The backend used 2.4 processor cores on average, against 3.3 before, while it made 28 times as many plans.
+- The backend used 2.4 processor cores on average, against 3.3 before, while it made 28 times as many plans. That counts all plans at all five levels, 26,796 against 967. The factor of 24 above is for four users only.
 - Garbage collection paused it for 8.0 s in total during the test, and for at most 40 ms at once. Before, it was 7.2 s for a small part of the plans.
 - After a collection, the heap held between 540 and 850 MB at six moments of a 70-second run, without a trend. That includes what was allocated since the collection, and up to 256 MB of cache.
 - The limits for one address were raised for these tests, because all users share one. With the normal limits, the backend answered 80 of 128 requests with 429, and none unexpectedly.
