@@ -32,7 +32,7 @@ stop() {
 trap stop EXIT
 
 BENCHMARK_MAIN=com.lasttrainhome.benchmark.NetworkFile scripts/benchmark.sh "$work/network.zip" "${STATIONS:-300}"
-docker compose up --detach --wait >"$work/database.log" 2>&1 || { cat "$work/database.log" >&2; exit 1; }
+docker compose up --detach --wait database >"$work/database.log" 2>&1 || { cat "$work/database.log" >&2; exit 1; }
 (cd backend && ./mvnw -B -q package -DskipTests)
 
 if [ "${LIMITED:-false}" != true ]; then

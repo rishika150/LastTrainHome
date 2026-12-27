@@ -2,12 +2,12 @@
 
 One Spring Boot application keeps groups in PostgreSQL and the timetable in memory.
 
-## Run it locally
+## Run it for development
 
-You need Java 21 and Docker. Copy `.env.example` to `.env` and choose a password first.
+The [README](../README.md) starts the complete application in containers. To work on the backend, run only the database there. You need Java 21, Docker and a `.env` with a password, as in `.env.example`.
 
 ```bash
-docker compose up -d --wait
+docker compose up -d --wait database
 ```
 
 ```bash
@@ -112,12 +112,30 @@ Building a graph takes far longer than using it, and people who change one thing
 
 A group ends 48 hours after it was created, and every request checks that. A job deletes expired groups every 15 minutes with everything about their members. Repeating it is harmless.
 
+## Deploying it
+
+`compose.yaml` is meant for one machine and listens only on localhost. To offer it to others, put a proxy with HTTPS in front of port 8095, and set these in `.env`:
+
+```text
+FRONTEND_URL=https://your-address
+SECURE_COOKIES=true
+```
+
+- The proxy in front has to replace `X-Forwarded-For`, and nginx has to trust it (`set_real_ip_from`). Otherwise all visitors share one rate limit.
+- Containers run as ordinary users with a read-only file system. Only the database keeps data, in a volume.
+- The backend may use 1 GB, of which the cache takes up to 256 MB.
+- Diagnostics cannot be reached from outside the container: `docker compose exec backend wget -qO- http://127.0.0.1:8091/actuator/metrics`.
+- Flyway updates the database when the backend starts.
+
+This setup has not been run on a public server.
+
 ## Operating it
 
 | Setting | Purpose |
 |---|---|
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | The database |
 | `FRONTEND_URL` | Used in invitation links |
+| `WEB_SECURECOOKIES` | `true` unless set. The application refuses to start with `false` when `FRONTEND_URL` is not on localhost |
 | `TIMETABLE_FILE`, `TIMETABLE_MODE`, `TIMETABLE_LABEL`, `TIMETABLE_SOURCE` | The timetable and its identity |
 | `TIMETABLE_PERMISSION` | Required for `SCHEDULED` data |
 | `TIMETABLE_ASSUMED_WALKING_SECONDS` | Allowed only for `SIMULATION` |
@@ -128,4 +146,4 @@ A group ends 48 hours after it was created, and every request checks that. A job
 - `/livez` and `/readyz` are public and say only `UP` or `DOWN`. The application starts without a timetable, but is not ready until one is imported.
 - Health details, metrics and the timetable refresh are on port 8091, which listens only on the machine itself. `router.cache.requests`, `router.cache.evictions` and `router.cache.size` show whether the cache is large enough. `curl -X POST localhost:8091/actuator/timetable` imports the configured file again.
 - Logs are JSON with a request ID. They contain address patterns, times, outcomes and dataset versions, but no names, credentials or group IDs.
-- Creating is limited to 10 requests a minute for one address, using invitations to 30, and planning to 20 for one person. Four plans can run at once. The counts are kept in memory, so each copy of the application has its own.
+- Creating is limited to 10 requests a minute for one address, using invitations to 30, and planning to 20 for one person and 200 for one address. Four plans can run at once. The counts are kept in memory, so each copy of the application has its own.

@@ -1,5 +1,6 @@
-# The database for local development. It listens only on this machine.
+# The complete application at http://localhost:8095. docs/backend.md explains how to run only the database.
 name: last-train-home
+
 services:
   database:
     image: postgres:17-alpine
@@ -8,12 +9,67 @@ services:
       POSTGRES_USER: lasttrainhome
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
     ports:
+      # Only this machine can connect.
       - "127.0.0.1:${DATABASE_PORT:-5433}:5432"
     volumes:
       - database:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lasttrainhome"]
-      interval: 5s
-      retries: 10
+      # Over TCP, because the temporary server that prepares a new database accepts only local sockets.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lasttrainhome"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  backend:
+    build: backend
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://database:5432/lasttrainhome
+      DATABASE_USER: lasttrainhome
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:${WEB_PORT:-8095}}
+      # Plain HTTP is accepted only on localhost. Set this to true behind HTTPS.
+      WEB_SECURECOOKIES: ${SECURE_COOKIES:-false}
+      # The frontend's server says who is asking. Otherwise all visitors would share one limit.
+      SERVER_FORWARDHEADERSSTRATEGY: native
+      TIMETABLE_FILE: /timetables/city-lines.zip
+      TIMETABLE_MODE: SIMULATION
+      TIMETABLE_LABEL: Simulation · sample timetable
+      TIMETABLE_SOURCE: Fictional network made for this project
+      TIMETABLE_ASSUMED_WALKING_SECONDS: 180
+    volumes:
+      - ./fixtures:/timetables:ro
+    mem_limit: 1g
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/readyz"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
+    restart: unless-stopped
+
+  frontend:
+    build: frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8095}:8080"
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
 volumes:
   database:

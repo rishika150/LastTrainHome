@@ -40,7 +40,7 @@ wait_for() {
 }
 
 echo "Starting the database, the backend and the frontend…"
-docker compose up --detach --wait >"$logs/database.log" 2>&1 || { cat "$logs/database.log" >&2; exit 1; }
+docker compose up --detach --wait database >"$logs/database.log" 2>&1 || { cat "$logs/database.log" >&2; exit 1; }
 (cd backend && ./mvnw -B -q package -DskipTests)
 (cd frontend && npm run --silent build >"$logs/build.log" 2>&1) || { cat "$logs/build.log" >&2; exit 1; }
 
