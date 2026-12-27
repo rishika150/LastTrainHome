@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,7 +28,7 @@ class GtfsReaderTest {
         Timetable timetable = feed.read();
 
         assertEquals(List.of(new Station("X", "Old Town, North"), new Station("Y", "Harbour")), timetable.stations());
-        assertEquals(List.of(new Trip("T1", "DAILY", List.of(
+        assertEquals(List.of(new Trip("T1", new Route("R", "R", Optional.empty()), "DAILY", List.of(
                 new StopTime("X", "X", 85_800, 85_860, true, true),
                 new StopTime("Y", "Y", 90_600, 90_600, true, true)))), timetable.trips());
     }
@@ -159,9 +161,24 @@ class GtfsReaderTest {
                 """);
         Timetable timetable = feed.read();
 
-        assertEquals(List.of(new Station("HUB", "Central"), new Station("Y", "Harbour")), timetable.stations());
+        assertEquals(List.of(new Station("HUB", "Central", Map.of("X", "Platform 1")), new Station("Y", "Harbour")), timetable.stations());
         assertEquals("HUB", timetable.trips().getFirst().stopTimes().getFirst().stationId());
         assertEquals("X", timetable.trips().getFirst().stopTimes().getFirst().platformId());
+    }
+
+    @Test
+    void readsHowLinesAndPlatformsAreShownToPassengers() throws IOException {
+        feed.put("routes.txt", "route_id,route_type,route_short_name,route_long_name,route_color\nR,1,1,Harbour Line,c8553d\n");
+        feed.put("stops.txt", "stop_id,stop_name,location_type,parent_station,platform_code\n"
+                + "HUB,Central,1,,\nX,Central platform 2,0,HUB,2\nY,Harbour,,,\n");
+        Timetable timetable = feed.read();
+        assertEquals(new Route("R", "Harbour Line", Optional.of("C8553D")), timetable.trips().getFirst().route());
+        assertEquals(Map.of("X", "2"), timetable.stations().getFirst().platforms());
+
+        feed.put("routes.txt", "route_id,route_type,route_short_name\nR,1,M1\n");
+        assertEquals("M1", feed.read().trips().getFirst().route().name());
+        feed.put("routes.txt", "route_id,route_type,route_color\nR,1,red\n");
+        feed.assertInvalid("routes.txt, row 2, route_color: must be six hexadecimal digits");
     }
 
     @Test

@@ -54,6 +54,10 @@ class PlanApiTest extends ApiTest {
         JsonNode ride = home.get("rides").get(0);
         assertEquals("PARK_NORTH_2000", ride.get("tripId").asString());
         assertEquals("2027-01-15", ride.get("serviceDate").asString());
+        assertEquals("Park to North", ride.get("line").get("name").asString());
+        assertTrue(ride.get("line").get("color").isNull());
+        assertEquals("North", ride.get("towards").get("name").asString());
+        assertTrue(ride.get("stops").get(0).get("platform").isNull());
         assertEquals(2, ride.get("stops").size());
     }
 

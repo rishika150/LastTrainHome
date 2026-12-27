@@ -4,6 +4,7 @@ import com.lasttrainhome.routing.Ride;
 import com.lasttrainhome.transit.DatasetInfo;
 import com.lasttrainhome.transit.DatasetSettings;
 import com.lasttrainhome.transit.FeedInfo;
+import com.lasttrainhome.transit.Route;
 import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.Station;
@@ -31,6 +32,8 @@ public final class TestTimetables {
 
     /** A Friday. */
     public static final LocalDate DATE = LocalDate.of(2027, 1, 15);
+
+    private static final Route LINE = new Route("LINE", "Line", Optional.empty());
 
     private static final Service ONE_DAY =
             new Service("ONE-DAY", Set.of(DATE.getDayOfWeek()), DATE, DATE, Set.of(), Set.of());
@@ -104,7 +107,7 @@ public final class TestTimetables {
     }
 
     public static Trip tripOn(String serviceId, String id, String... stops) {
-        return new Trip(id, serviceId, Arrays.stream(stops).map(TestTimetables::stop).toList());
+        return new Trip(id, LINE, serviceId, Arrays.stream(stops).map(TestTimetables::stop).toList());
     }
 
     private static StopTime stop(String text) {

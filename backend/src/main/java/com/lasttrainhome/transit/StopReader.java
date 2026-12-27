@@ -3,6 +3,7 @@ package com.lasttrainhome.transit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +18,8 @@ final class StopReader {
         List<GtfsRow> rows = archive.rows("stops.txt", "stop_id", "stop_name");
         Set<String> ids = new HashSet<>();
         Set<String> parents = new HashSet<>();
+        Map<String, Map<String, String>> platforms = new HashMap<>();
+        Map<String, String> names = new LinkedHashMap<>();
         for (GtfsRow row : rows) {
             String id = row.required("stop_id");
             if (!ids.add(id)) {
@@ -24,8 +27,12 @@ final class StopReader {
             }
             String name = row.required("stop_name");
             // A stop without a parent is a station. Its platforms, if any, are listed as separate stops.
-            if (row.optional("parent_station").isEmpty()) {
-                stations.add(new Station(id, name));
+            String parent = row.optional("parent_station");
+            if (parent.isEmpty()) {
+                names.put(id, name);
+            } else {
+                String code = row.optional("platform_code");
+                platforms.computeIfAbsent(parent, key -> new HashMap<>()).put(id, code.isEmpty() ? name : code);
             }
             if (isStation(row)) {
                 parents.add(id);
@@ -34,6 +41,7 @@ final class StopReader {
         for (GtfsRow row : rows) {
             readPlatform(row, parents);
         }
+        names.forEach((id, name) -> stations.add(new Station(id, name, platforms.getOrDefault(id, Map.of()))));
     }
 
     List<Station> stations() {

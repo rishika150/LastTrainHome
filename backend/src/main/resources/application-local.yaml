@@ -19,8 +19,8 @@ web:
   secure-cookies: false
 
 timetable:
-  file: ../fixtures/park-lake.zip
+  file: ${TIMETABLE_FILE:../fixtures/city-lines.zip}
   mode: SIMULATION
   label: Simulation · sample timetable
-  source: Fictional timetable in this repository
+  source: Fictional network made for this project
   assumed-walking-seconds: 180

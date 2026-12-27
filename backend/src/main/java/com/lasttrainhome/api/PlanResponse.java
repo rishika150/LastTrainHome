@@ -10,6 +10,9 @@ import com.lasttrainhome.planning.Suggestion;
 import com.lasttrainhome.routing.Change;
 import com.lasttrainhome.routing.Journey;
 import com.lasttrainhome.routing.Ride;
+import com.lasttrainhome.transit.Route;
+import com.lasttrainhome.transit.Station;
+import com.lasttrainhome.transit.Trip;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -84,12 +87,26 @@ record PlanResponse(
 
     record RideDetails(
             @Schema(example = "WEST_PARK_1805") String tripId,
+            Line line,
+            @Schema(description = "Where the train ends, which can be after the member gets off") StationRef towards,
             @Schema(description = "The day this train belongs to, which can be the day before it is used", example = "2027-01-15")
             LocalDate serviceDate,
             @Schema(description = "Every stop from boarding to getting off") List<Stop> stops) {
     }
 
-    record Stop(StationRef station, @Schema(example = "PARK") String platformId, OffsetDateTime arrival, OffsetDateTime departure) {
+    record Line(
+            @Schema(example = "WEST_PARK") String id,
+            @Schema(example = "West to Park") String name,
+            @Schema(description = "Six hexadecimal digits, or missing if the timetable has none", example = "C8553D", nullable = true)
+            String color) {
+    }
+
+    record Stop(
+            StationRef station,
+            @Schema(description = "The platform as signs show it, or missing if the timetable has none", example = "2", nullable = true)
+            String platform,
+            OffsetDateTime arrival,
+            OffsetDateTime departure) {
     }
 
     record ChangeDetails(
@@ -136,14 +153,15 @@ record PlanResponse(
 
         private final PlanningService.Plan plan;
         private final LocalDate date;
-        private final Map<String, String> stationNames;
+        private final Map<String, Station> stations;
+        private final Map<String, Trip> trips;
         private final Map<String, String> memberNames;
 
         Mapper(PlanningService.Plan plan) {
             this.plan = plan;
             date = plan.group().settings().travelDate();
-            stationNames = plan.snapshot().timetable().stations().stream()
-                    .collect(Collectors.toMap(station -> station.id(), station -> station.name()));
+            stations = plan.snapshot().timetable().stations().stream().collect(Collectors.toMap(Station::id, station -> station));
+            trips = plan.snapshot().timetable().trips().stream().collect(Collectors.toMap(Trip::id, trip -> trip));
             memberNames = plan.group().members().stream()
                     .collect(Collectors.toMap(member -> member.id().toString(), member -> member.details().name()));
         }
@@ -196,9 +214,12 @@ record PlanResponse(
         }
 
         private RideDetails ride(Ride ride) {
-            return new RideDetails(ride.tripId(), ride.serviceDate(), ride.stops().stream()
-                    .map(stop -> new Stop(station(stop.stationId()), stop.platformId(), at(stop.arrival()), at(stop.departure())))
-                    .toList());
+            Trip trip = trips.get(ride.tripId());
+            Route route = trip.route();
+            return new RideDetails(ride.tripId(), new Line(route.id(), route.name(), route.color().orElse(null)),
+                    station(trip.stopTimes().getLast().stationId()), ride.serviceDate(), ride.stops().stream()
+                    .map(stop -> new Stop(station(stop.stationId()), stations.get(stop.stationId()).platforms().get(stop.platformId()),
+                            at(stop.arrival()), at(stop.departure()))).toList());
         }
 
         private ChangeDetails change(Change change) {
@@ -218,7 +239,7 @@ record PlanResponse(
         }
 
         private StationRef station(String id) {
-            return new StationRef(id, stationNames.get(id));
+            return new StationRef(id, stations.get(id).name());
         }
 
         private OffsetDateTime at(int seconds) {

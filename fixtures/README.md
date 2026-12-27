@@ -9,6 +9,7 @@ Simulation data with fictional stations. Nothing here describes real trains.
 | `expected-results.json` | Expected answers, derived from the timetable without running any code |
 | `verify_fixtures.py` | Lists every journey and compares the best with those answers |
 | `build_zips.py` | Rebuilds the ZIPs after a timetable edit |
+| `build_city.py` and `city-lines.zip` | A larger network with changes, platforms, weekends and trains after midnight, for trying out the application |
 
 The folders are the editable source. The ZIPs are what the application will import. The verifier rejects a ZIP that no longer matches its folder.
 

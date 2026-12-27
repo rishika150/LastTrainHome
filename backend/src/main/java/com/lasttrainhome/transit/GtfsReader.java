@@ -6,14 +6,17 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Imports a GTFS ZIP, stopping at the first problem.
@@ -57,10 +60,10 @@ public final class GtfsReader {
             throw new ImportException(Reason.UNSUPPORTED, "frequencies.txt is not supported, because it gives no exact times");
         }
         Set<String> agencyIds = readAgencies(archive);
-        Set<String> routeIds = readRoutes(archive, agencyIds);
+        Map<String, Route> routes = readRoutes(archive, agencyIds);
         List<Service> services = new CalendarReader().read(archive);
         StopReader stops = new StopReader(archive);
-        List<Trip> trips = readTrips(archive, routeIds, services, stops.stationByPlatform(), notes);
+        List<Trip> trips = readTrips(archive, routes, services, stops.stationByPlatform(), notes);
         TransferRules transfers = new TransferReader(stops.stationByPlatform(), settings).read(archive);
         return new Timetable(stops.stations(), services, trips, transfers, readFeedInfo(archive));
     }
@@ -85,11 +88,11 @@ public final class GtfsReader {
         return ids;
     }
 
-    private Set<String> readRoutes(GtfsArchive archive, Set<String> agencyIds) {
-        Set<String> ids = new HashSet<>();
+    private Map<String, Route> readRoutes(GtfsArchive archive, Set<String> agencyIds) {
+        Map<String, Route> routes = new HashMap<>();
         for (GtfsRow row : archive.rows("routes.txt", "route_id", "route_type")) {
             String id = row.required("route_id");
-            if (!ids.add(id)) {
+            if (routes.put(id, new Route(id, routeName(row), routeColor(row))) != null) {
                 throw row.invalid("route_id", id + " is repeated");
             }
             String agencyId = agencyIds.size() > 1 ? row.required("agency_id") : row.optional("agency_id");
@@ -101,24 +104,39 @@ public final class GtfsReader {
                 throw row.unsupported("route_type", "must be " + METRO + " (metro) but was '" + type + "'");
             }
         }
-        return ids;
+        return routes;
     }
 
-    private List<Trip> readTrips(GtfsArchive archive, Set<String> routeIds, List<Service> services,
+    private static String routeName(GtfsRow row) {
+        return Stream.of("route_long_name", "route_short_name", "route_id").map(row::optional)
+                .filter(name -> !name.isEmpty()).findFirst().orElseThrow();
+    }
+
+    private static Optional<String> routeColor(GtfsRow row) {
+        String color = row.optional("route_color");
+        if (!color.matches("([0-9A-Fa-f]{6})?")) {
+            throw row.invalid("route_color", "must be six hexadecimal digits but was '" + color + "'");
+        }
+        return color.isEmpty() ? Optional.empty() : Optional.of(color.toUpperCase(Locale.ROOT));
+    }
+
+    private List<Trip> readTrips(GtfsArchive archive, Map<String, Route> routes, List<Service> services,
             Map<String, String> stationByPlatform, List<String> notes) {
         Set<String> serviceIds = services.stream().map(Service::id).collect(Collectors.toSet());
-        Map<String, String> serviceByTrip = new LinkedHashMap<>();
+        Map<String, Route> routeByTrip = new HashMap<>();
+        Map<String, String> serviceByTrip = new HashMap<>();
         // The inner map orders each trip's stops by stop_sequence, since rows may appear in any order.
         Map<String, TreeMap<Integer, StopTime>> stopsByTrip = new LinkedHashMap<>();
         Set<String> blockIds = new HashSet<>();
         boolean linkedTrips = false;
         for (GtfsRow row : archive.rows("trips.txt", "route_id", "service_id", "trip_id")) {
-            requireKnown(row, "route_id", routeIds, "routes.txt");
+            requireKnown(row, "route_id", routes.keySet(), "routes.txt");
             requireKnown(row, "service_id", serviceIds, "the calendar");
             String tripId = row.required("trip_id");
             if (stopsByTrip.put(tripId, new TreeMap<>()) != null) {
                 throw row.invalid("trip_id", tripId + " is repeated");
             }
+            routeByTrip.put(tripId, routes.get(row.required("route_id")));
             serviceByTrip.put(tripId, row.required("service_id"));
             String blockId = row.optional("block_id");
             linkedTrips |= !blockId.isEmpty() && !blockIds.add(blockId);
@@ -143,7 +161,7 @@ public final class GtfsReader {
         List<Trip> trips = new ArrayList<>();
         stopsByTrip.forEach((tripId, stops) -> {
             requireForwardInTime(tripId, stops);
-            trips.add(new Trip(tripId, serviceByTrip.get(tripId), List.copyOf(stops.values())));
+            trips.add(new Trip(tripId, routeByTrip.get(tripId), serviceByTrip.get(tripId), List.copyOf(stops.values())));
         });
         return trips;
     }

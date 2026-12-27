@@ -20,7 +20,7 @@ class LocalProfileTest {
     @Test
     void startsWithTheSampleTimetable() {
         assertEquals(200, new Browser(port).get("/readyz").status());
-        assertEquals("park-lake-8-trips", new Browser(port).get("/api/dataset").body().get("feedVersion").asString());
+        assertEquals("city-lines-1", new Browser(port).get("/api/dataset").body().get("feedVersion").asString());
         assertEquals(302, new Browser(port).get("/swagger-ui.html").status());
     }
 }
