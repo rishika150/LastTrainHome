@@ -13,7 +13,7 @@ For every station and person, the router gives the earliest arrival and the late
 reserved time = (arrival − available from) + (home station deadline − departure)
 ```
 
-Reserved time is the part of a person's window that the meeting cannot use. It includes waiting and time to spare at the home station, so it is longer than the time spent travelling. Fairness only separates meetings of equal length, and never shortens one.
+Reserved time is the part of a person's window that the meeting cannot use. It includes waiting and time to spare at the home station, so it is at least the time spent travelling. The two are equal when nobody waits for a first train or arrives before the deadline. Fairness only separates meetings of equal length, and never shortens one.
 
 At most three stations are returned. Ranking uses times and changes from the searches, and journeys are built only for the stations that are shown.
 
@@ -22,7 +22,7 @@ At most three stations are returned. Ranking uses times and changes from the sea
 | Outcome | Meaning |
 |---|---|
 | `DATE_NOT_COVERED` | The timetable says nothing about the date |
-| `NO_SERVICE` | The date is covered, but no trains run |
+| `NO_SERVICE` | The date is covered, but no train starts on it, and nobody could ride one of the night before or the next morning in their window |
 | `UNREACHABLE` | No station can be used by everyone |
 | `NO_SHARED_TIME` | Everyone can use a station, but never at the same time |
 | `TOO_SHORT` | Everyone can meet, but for less time than requested |

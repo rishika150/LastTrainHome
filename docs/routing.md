@@ -101,7 +101,7 @@ Eighteen bits hold the 172,800 seconds of the longest window, two days. The rout
 
 ## Trains that nobody can use
 
-Much of a graph would be the trains of the next day, and an evening never needs them. The planner says how late anyone may travel, including the half hour that a suggestion can add, and trains that start later are left out. This cannot change a result, because no search goes beyond its deadline.
+Much of a graph would be the trains of the next day, and an evening never needs them. The planner says how late anyone may travel, including the half hour that a suggestion can add, and trains that start later are left out. This cannot change a result, because no search goes beyond its deadline. A train that starts in exactly that second is kept, because GTFS allows it to reach the next stop in the same second.
 
 ## Building journeys
 

@@ -49,8 +49,17 @@ public record Timetable(List<Station> stations, List<Service> services, List<Tri
         return stations.stream().anyMatch(station -> station.id().equals(stationId));
     }
 
+    /** Whether any train starts on a service date. After midnight, trains of the date before may run as well. */
     public boolean hasTrainsOn(LocalDate serviceDate) {
         return !tripsOn(serviceDate).isEmpty();
+    }
+
+    /**
+     * Whether a train of any service date can be ridden for at least one stop between two times, both
+     * included. The times count from midnight on the travel date.
+     */
+    public boolean hasRideBetween(LocalDate travelDate, int from, int until) {
+        return runsFor(travelDate, until).stream().anyMatch(run -> hasRide(run.stopTimes(), from, until));
     }
 
     /**
@@ -61,14 +70,17 @@ public record Timetable(List<Station> stations, List<Service> services, List<Tri
         return runsFor(travelDate, 2 * SECONDS_PER_DAY);
     }
 
-    /** The same, without trains that start only at or after a time, which counts from midnight too. */
+    /**
+     * The same, without trains that start only after a time, which counts from midnight too. One that starts
+     * exactly then is kept, because it may reach its next stop in the same second.
+     */
     public List<TrainRun> runsFor(LocalDate travelDate, int until) {
         List<TrainRun> runs = new ArrayList<>();
         for (int day = -latestArrival() / SECONDS_PER_DAY; day <= 1; day++) {
             LocalDate serviceDate = travelDate.plusDays(day);
             for (Trip trip : tripsOn(serviceDate)) {
                 List<StopTime> usable = shiftedStops(trip, day * SECONDS_PER_DAY);
-                if (usable.size() > 1 && usable.getFirst().departure() < until) {
+                if (usable.size() > 1 && usable.getFirst().departure() <= until) {
                     runs.add(new TrainRun(trip.id(), serviceDate, usable));
                 }
             }
@@ -84,12 +96,25 @@ public record Timetable(List<Station> stations, List<Service> services, List<Tri
         int latestArrival = latestArrival();
         for (int day = -latestArrival / SECONDS_PER_DAY; day <= 1; day++) {
             int midnight = day * SECONDS_PER_DAY;
-            boolean couldMatter = midnight < until && midnight + latestArrival > from;
+            boolean overlaps = midnight < until && midnight + latestArrival > from;
+            // They share only one second, which matters if this timetable has trains that need no longer.
+            boolean touches = midnight == until || midnight + latestArrival == from;
+            boolean couldMatter = overlaps || touches && trips.stream()
+                    .anyMatch(trip -> hasRide(trip.stopTimes(), from - midnight, until - midnight));
             if (couldMatter && !covers(travelDate.plusDays(day))) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean hasRide(List<StopTime> stops, int from, int until) {
+        for (int stop = 0; stop + 1 < stops.size(); stop++) {
+            if (stops.get(stop).departure() >= from && stops.get(stop + 1).arrival() <= until) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private int latestArrival() {

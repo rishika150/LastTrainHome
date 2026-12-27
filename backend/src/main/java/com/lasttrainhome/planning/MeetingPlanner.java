@@ -78,15 +78,16 @@ public final class MeetingPlanner {
                 anyoneMeets ? OptionalInt.of(minimumSeconds - closest.get().durationSeconds()) : OptionalInt.empty(),
                 closest.isPresent() ? List.of() : group.blockedBy(),
                 new SuggestionFinder(timetable, travelDate, group, minimumSeconds).find());
-        return new MeetingResult(dataset, reason(travelDate, closest, anyoneMeets), List.of(), Optional.of(obstacle), complete);
+        return new MeetingResult(dataset, reason(travelDate, participants, closest, anyoneMeets), List.of(), Optional.of(obstacle), complete);
     }
 
-    private Outcome reason(LocalDate travelDate, Optional<Meeting> closest, boolean anyoneMeets) {
+    private Outcome reason(LocalDate travelDate, List<Participant> participants, Optional<Meeting> closest, boolean anyoneMeets) {
         if (anyoneMeets) {
             return Outcome.TOO_SHORT;
         }
-        // Checked before the others because it explains them. Late trains from the day before may still run.
-        if (!timetable.hasTrainsOn(travelDate)) {
+        // Checked before the others because it explains them. Trains of the night before or of the next morning count as well.
+        if (!timetable.hasTrainsOn(travelDate) && participants.stream().noneMatch(person ->
+                timetable.hasRideBetween(travelDate, person.availableFrom(), person.homeBy()))) {
             return Outcome.NO_SERVICE;
         }
         return closest.isPresent() ? Outcome.NO_SHARED_TIME : Outcome.UNREACHABLE;

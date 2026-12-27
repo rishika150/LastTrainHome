@@ -174,6 +174,52 @@ class ServiceDayTest {
         assertEquals(Outcome.DATE_NOT_COVERED, outcome(timetable, LocalDate.of(2028, 1, 1), 60));
     }
 
+    /** Three trains from Friday run early on Saturday, and no train of Saturday's own. */
+    private final Timetable fridayNightOnly = timetable(List.of(FRIDAYS),
+            tripOn("FRI", "N1", "X 24:20:00", "M 24:40:00"), tripOn("FRI", "N2", "M 25:00:00", "X 25:20:00"),
+            tripOn("FRI", "N3", "Y 24:30:00", "Z 24:50:00"));
+
+    @Test
+    void trainsOfTheNightBeforeAreAServiceOnTheirSecondDay() {
+        MeetingResult apart = plan(fridayNightOnly, SATURDAY, 10,
+                stays("P", "X", "00:10:00", "02:00:00"), stays("Q", "Y", "00:10:00", "02:00:00"));
+        assertEquals(Outcome.UNREACHABLE, apart.outcome());
+        assertTrue(apart.complete());
+
+        assertEquals(Outcome.FOUND, plan(fridayNightOnly, SATURDAY, 20,
+                stays("P", "M", "00:10:00", "02:00:00"), stays("Q", "X", "00:10:00", "02:00:00")).outcome());
+        assertEquals(Outcome.TOO_SHORT, plan(fridayNightOnly, SATURDAY, 60,
+                stays("P", "M", "00:10:00", "01:10:00"), stays("Q", "X", "00:10:00", "01:20:00")).outcome());
+        // Q can stay at X until 00:30, but P is available only from 01:10.
+        assertEquals(Outcome.NO_SHARED_TIME, plan(fridayNightOnly, SATURDAY, 10,
+                stays("P", "X", "01:10:00", "02:00:00"), stays("Q", "X", "00:10:00", "00:50:00")).outcome());
+    }
+
+    @Test
+    void thereIsNoServiceWhenTheNightTrainsHaveGone() {
+        Participant p = stays("P", "X", "18:00:00", "23:00:00");
+        Participant q = stays("Q", "Y", "18:00:00", "23:00:00");
+        assertEquals(Outcome.NO_SERVICE, plan(fridayNightOnly, SATURDAY, 10, p, q).outcome());
+        // A ride has to fit between leaving and the deadline. N3 is the last one, from 00:30 to 00:50.
+        assertEquals(Outcome.NO_SERVICE, plan(fridayNightOnly, SATURDAY, 10,
+                stays("P", "X", "00:20:01", "00:49:59"), stays("Q", "Y", "00:30:01", "00:59:00")).outcome());
+        assertEquals(Outcome.UNREACHABLE, plan(fridayNightOnly, SATURDAY, 10,
+                stays("P", "X", "00:20:01", "00:49:59"), stays("Q", "Y", "00:30:00", "00:50:00")).outcome());
+        // A day with trains keeps its answer, even when none of them suits these people.
+        assertEquals(Outcome.UNREACHABLE, plan(fridayNightOnly, FRIDAY, 10, p, q).outcome());
+    }
+
+    @Test
+    void trainsOfTheNextDayCountWhenTheEveningReachesThem() {
+        Timetable saturdays = timetable(List.of(DAILY, service("SAT", EnumSet.of(DayOfWeek.SATURDAY), Set.of(), Set.of())),
+                tripOn("SAT", "EARLY", "X 00:30:00", "M 00:50:00"), tripOn("SAT", "LATE", "Y 10:00:00", "Z 10:10:00"));
+
+        assertEquals(Outcome.NO_SERVICE, plan(saturdays, FRIDAY, 10,
+                stays("P", "X", "20:00:00", "24:40:00"), stays("Q", "Y", "20:00:00", "24:40:00")).outcome());
+        assertEquals(Outcome.UNREACHABLE, plan(saturdays, FRIDAY, 10,
+                stays("P", "X", "20:00:00", "24:50:00"), stays("Q", "Y", "20:00:00", "24:40:00")).outcome());
+    }
+
     @Test
     void datesPublishedByTheFeedDecideTheOutcome() {
         Timetable calendarOnly = timetable(List.of(DAILY),
@@ -252,6 +298,14 @@ class ServiceDayTest {
     private static Map<String, Journey> journeys(Timetable timetable, JourneySearch search) {
         return timetable.stations().stream().map(Station::id).filter(search::reaches)
                 .collect(Collectors.toMap(id -> id, search::journey));
+    }
+
+    private static Participant stays(String name, String stationId, String from, String until) {
+        return new Participant(name, stationId, stationId, at(from), at(until), 1);
+    }
+
+    private static MeetingResult plan(Timetable timetable, LocalDate date, int minutes, Participant... people) {
+        return new MeetingPlanner(snapshot(timetable)).findMeetings(date, List.of(people), minutes * 60, 0);
     }
 
     private static Outcome outcome(Timetable timetable, LocalDate date, int minimumSeconds) {

@@ -10,27 +10,34 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.benmanes.caffeine.cache.stats.CacheStats;
 import com.github.benmanes.caffeine.cache.stats.ConcurrentStatsCounter;
+import com.lasttrainhome.TestTimetables;
 import com.lasttrainhome.benchmark.SyntheticNetwork;
 import com.lasttrainhome.benchmark.SyntheticNetwork.Shape;
 import com.lasttrainhome.planning.MeetingPlanner;
 import com.lasttrainhome.planning.MeetingResult;
 import com.lasttrainhome.planning.MeetingResult.Outcome;
 import com.lasttrainhome.planning.Participant;
+import com.lasttrainhome.routing.Router;
 import com.lasttrainhome.transit.DatasetSettings.Mode;
+import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.Station;
+import com.lasttrainhome.transit.Timetable;
 import com.lasttrainhome.transit.TimetableSnapshot;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.ref.WeakReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -58,6 +65,19 @@ class RouterCacheTest {
 
     private RouterCache cache(RouterCacheProperties limits) {
         return new RouterCache(NETWORK.timetable(), limits, graphs, searches);
+    }
+
+    /** Graphs are shared up to 04:00, so a deadline at exactly that time uses the very end of one. */
+    @Test
+    void aCachedGraphIncludesItsLastSecond() {
+        Service daily = new Service("D", EnumSet.allOf(DayOfWeek.class), DATE.minusDays(5), DATE.plusDays(5), Set.of(), Set.of());
+        Timetable timetable = TestTimetables.timetable(List.of(daily), TestTimetables.tripOn("D", "T", "A 04:00:00", "B 04:00:00"));
+        RouterCache cache = new RouterCache(timetable, limits(32, DataSize.ofKilobytes(60)), graphs, searches);
+        for (int end : new int[] {28 * HOUR, 28 * HOUR + 1}) {
+            Router router = cache.routerFor(DATE, 0, end);
+            assertEquals(28 * HOUR, router.earliestArrivals("A", 20 * HOUR, 28 * HOUR, 0).time("B"));
+            assertEquals(28 * HOUR, router.latestDepartures("B", 20 * HOUR, 28 * HOUR, 0).time("A"));
+        }
     }
 
     /**

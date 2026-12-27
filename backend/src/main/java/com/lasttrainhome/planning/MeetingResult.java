@@ -19,7 +19,10 @@ public record MeetingResult(DatasetInfo dataset, Outcome outcome, List<Meeting> 
         FOUND,
         /** The timetable says nothing about the travel date, so no answer can be given. */
         DATE_NOT_COVERED,
-        /** The timetable covers the travel date, but none of that date's trains run. */
+        /**
+         * The timetable covers the travel date, but no train starts on it. Nobody can use one of the night
+         * before or of the next morning in their time window either.
+         */
         NO_SERVICE,
         /** There is no station that everyone can reach and still get home from. */
         UNREACHABLE,
