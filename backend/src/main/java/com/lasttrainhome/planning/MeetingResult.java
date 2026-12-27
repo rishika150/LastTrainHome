@@ -1,15 +1,17 @@
 package com.lasttrainhome.planning;
 
+import com.lasttrainhome.transit.DatasetInfo;
 import java.util.List;
 
 /**
- * The meetings found, best first, or the reason there are none.
+ * The meetings found, best first, or the reason there are none. The dataset says which timetable was
+ * used and whether it is a simulation.
  *
  * <p>When {@code complete} is false, someone's time window reaches a date the timetable does not
  * cover. Meetings shown are still possible, but a longer one may exist, and so may one where none
  * was found.
  */
-public record MeetingResult(Outcome outcome, List<Meeting> meetings, boolean complete) {
+public record MeetingResult(DatasetInfo dataset, Outcome outcome, List<Meeting> meetings, boolean complete) {
 
     public enum Outcome {
         FOUND,

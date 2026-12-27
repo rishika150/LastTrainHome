@@ -38,7 +38,7 @@ class TransferReaderTest {
 
     @Test
     void aSimulationAssumesThreeMinutesAndSaysSo() throws IOException {
-        TransferRules rules = feed.read(WalkingDefaults.simulation()).transfers();
+        TransferRules rules = feed.read().transfers();
 
         assertEquals(Optional.of(new Walk(180, true)), rules.walk("X", "Y"));
         assertEquals(Optional.of(new Walk(180, true)), rules.walk("X", "X"));
@@ -46,21 +46,27 @@ class TransferReaderTest {
 
     @Test
     void theAssumedTimeCanBeChanged() throws IOException {
-        TransferRules rules = feed.read(new WalkingDefaults(Map.of(), OptionalInt.of(240))).transfers();
+        TransferRules rules = feed.read(simulation(Map.of(), 240)).transfers();
 
         assertEquals(Optional.of(new Walk(240, true)), rules.walk("X", "Y"));
     }
 
     @Test
-    void outsideASimulationAMissingTimeIsAnError() {
-        String message = assertThrows(IllegalArgumentException.class, () -> feed.read(WalkingDefaults.none())).getMessage();
-        assertTrue(message.contains("No walking time from"), message);
+    void scheduledDataNeedsAPublishedOrReviewedTimeEverywhere() throws IOException {
+        DatasetSettings noTimes = DatasetSettings.scheduled("Real", "Operator", "Written permission", Map.of());
+        ImportException problem = assertThrows(ImportException.class, () -> feed.read(noTimes));
+        assertEquals(ImportException.Reason.UNSUPPORTED, problem.reason());
+        assertTrue(problem.getMessage().contains("No walking time from"), problem.getMessage());
+
+        DatasetSettings reviewed =
+                DatasetSettings.scheduled("Real", "Operator", "Written permission", Map.of("HUB", 90, "OTHER", 60));
+        assertEquals(Optional.of(new Walk(90, false)), feed.read(reviewed).transfers().walk("X", "Y"));
     }
 
     @Test
     void publishedTimesComeBeforeReviewedTimesAndThenAssumedOnes() throws IOException {
         feed.put("transfers.txt", HEADER + "X,Y,2,300\n");
-        TransferRules rules = feed.read(new WalkingDefaults(Map.of("HUB", 90), OptionalInt.of(180))).transfers();
+        TransferRules rules = feed.read(simulation(Map.of("HUB", 90), 180)).transfers();
 
         assertEquals(Optional.of(new Walk(300, false)), rules.walk("X", "Y"), "published");
         assertEquals(Optional.of(new Walk(90, false)), rules.walk("Y", "X"), "reviewed, as the published rule is one way");
@@ -80,7 +86,7 @@ class TransferReaderTest {
     @Test
     void aBanOnAStationCoversAllItsPlatforms() throws IOException {
         feed.put("transfers.txt", HEADER + "HUB,HUB,3,\n");
-        TransferRules rules = feed.read(new WalkingDefaults(Map.of("HUB", 90), OptionalInt.of(180))).transfers();
+        TransferRules rules = feed.read(simulation(Map.of("HUB", 90), 180)).transfers();
 
         assertEquals(Optional.empty(), rules.walk("X", "Y"));
         assertEquals(Optional.empty(), rules.walk("X", "X"));
@@ -102,38 +108,50 @@ class TransferReaderTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "X,Y,1,          | transfer_type 1 is not supported",
-        "X,Y,4,          | transfer_type 4 is not supported",
-        "X,Y,2,          | min_transfer_time must be whole seconds",
-        "X,Y,2,-5        | min_transfer_time must be whole seconds",
-        "X,Y,2,1.5       | min_transfer_time must be whole seconds",
-        "X,OTHER,2,60    | Transfers between stations are not supported",
-        "HUB,X,2,60      | must join two platforms or name the station twice",
-        "X,NOWHERE,2,60  | Unknown stop or station NOWHERE",
-        ",Y,2,60         | Blank from_stop_id"})
+        "X,Y,2,          | row 2, min_transfer_time: must not be blank",
+        "X,Y,2,-5        | row 2, min_transfer_time: must be whole seconds",
+        "X,Y,2,1.5       | row 2, min_transfer_time: must be whole seconds",
+        "X,Y,9,          | row 2, transfer_type: must be from 0 to 5",
+        "X,NOWHERE,2,60  | row 2, to_stop_id: NOWHERE is not a platform",
+        ",Y,2,60         | row 2, from_stop_id: must not be blank"})
+    void rejectsInvalidRules(String row, String message) {
+        feed.put("transfers.txt", HEADER + row + "\n");
+        feed.assertInvalid("transfers.txt, " + message);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "X,Y,1,          | row 2, transfer_type: 1 is not supported",
+        "X,Y,4,          | row 2, transfer_type: 4 is not supported",
+        "X,OTHER,2,60    | row 2, to_stop_id: OTHER is at a different station",
+        "HUB,X,2,60      | row 2, to_stop_id: a rule must join two platforms"})
     void rejectsRulesItCannotRepresent(String row, String message) {
         feed.put("transfers.txt", HEADER + row + "\n");
-        feed.assertRejected(message);
+        feed.assertUnsupported("transfers.txt, " + message);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"from_route_id", "to_route_id", "from_trip_id", "to_trip_id"})
     void rejectsRulesForParticularRoutesOrTrips(String column) {
         feed.put("transfers.txt", "from_stop_id,to_stop_id,transfer_type,min_transfer_time," + column + "\nX,Y,3,,T1\n");
-        feed.assertRejected("particular routes or trips are not supported: " + column + " T1");
+        feed.assertUnsupported("transfers.txt, row 2, " + column + ": rules for particular routes or trips");
     }
 
     @Test
     void rejectsTwoRulesForOnePair() {
         feed.put("transfers.txt", HEADER + "X,Y,2,60\nX,Y,3,\n");
-        feed.assertRejected("Two transfer rules from X to Y");
+        feed.assertInvalid("transfers.txt, row 3, to_stop_id: there is already a rule from X to Y");
     }
 
     @Test
     void rejectsReviewedTimesForUnknownStationsAndNegativeTimes() {
-        assertThrows(IllegalArgumentException.class,
-                () -> feed.read(new WalkingDefaults(Map.of("NOWHERE", 60), OptionalInt.of(180))));
-        assertThrows(IllegalArgumentException.class, () -> new WalkingDefaults(Map.of("HUB", -1), OptionalInt.empty()));
-        assertThrows(IllegalArgumentException.class, () -> new WalkingDefaults(Map.of(), OptionalInt.of(-1)));
+        assertThrows(ImportException.class,
+                () -> feed.read(simulation(Map.of("NOWHERE", 60), 180)));
+        assertThrows(IllegalArgumentException.class, () -> simulation(Map.of("HUB", -1), 180));
+        assertThrows(IllegalArgumentException.class, () -> simulation(Map.of(), -1));
+    }
+
+    private static DatasetSettings simulation(Map<String, Integer> reviewed, int assumed) {
+        return new DatasetSettings(DatasetSettings.Mode.SIMULATION, "Test", "Written in a test", "", reviewed, OptionalInt.of(assumed));
     }
 }

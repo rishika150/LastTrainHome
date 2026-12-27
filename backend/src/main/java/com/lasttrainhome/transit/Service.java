@@ -2,7 +2,9 @@ package com.lasttrainhome.transit;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * The dates on which a group of trips runs: a weekly pattern between two dates, both included,
@@ -27,6 +29,14 @@ public record Service(String id, Set<DayOfWeek> weekdays, LocalDate start, Local
             return true;
         }
         return isWithinRange(date) && weekdays.contains(date.getDayOfWeek()) && !removed.contains(date);
+    }
+
+    LocalDate firstDate() {
+        return Stream.concat(Stream.of(start), added.stream()).min(Comparator.naturalOrder()).orElseThrow();
+    }
+
+    LocalDate lastDate() {
+        return Stream.concat(Stream.of(end), added.stream()).max(Comparator.naturalOrder()).orElseThrow();
     }
 
     private boolean isWithinRange(LocalDate date) {

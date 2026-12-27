@@ -31,63 +31,95 @@ class GtfsReaderTest {
                 new StopTime("Y", "Y", 90_600, 90_600, true, true)))), timetable.trips());
     }
 
-    @Test
-    void rejectsAMissingFile() {
-        feed.remove("stops.txt");
-        feed.assertRejected("Missing stops.txt");
-    }
-
-    @Test
-    void rejectsAStopThatDoesNotExist() {
-        feed.replace("stop_times.txt", ",Y,", ",Z,");
-        feed.assertRejected("Unknown trip or stop");
-    }
-
-    @Test
-    void rejectsATripThatDoesNotExist() {
-        feed.replace("trips.txt", "T1", "T2");
-        feed.assertRejected("Unknown trip or stop");
-    }
-
-    @Test
-    void rejectsATripThatGoesBackInTime() {
-        feed.replace("stop_times.txt", "25:10:00,25:10:00", "23:40:00,23:40:00");
-        feed.assertRejected("goes back in time");
-    }
-
-    @Test
-    void rejectsATripWithOneStop() {
-        feed.replace("stop_times.txt", "T1,25:10:00,25:10:00,Y,20\n", "");
-        feed.assertRejected("at least two stops");
-    }
-
-    @Test
-    void rejectsRepeatedIdentifiers() {
-        feed.replace("stop_times.txt", ",20\n", ",3\n");
-        feed.assertRejected("Repeated stop_sequence");
-        feed.append("trips.txt", "R,DAILY,T1");
-        feed.assertRejected("Repeated trip_id");
-        feed.append("stops.txt", "X,Again");
-        feed.assertRejected("Repeated stop_id");
-    }
-
-    @Test
-    void rejectsATripWhoseServiceDoesNotExist() {
-        feed.replace("trips.txt", "DAILY", "GHOST");
-        feed.assertRejected("Unknown service_id GHOST");
+    @ParameterizedTest
+    @ValueSource(strings = {"agency.txt", "routes.txt", "stops.txt", "trips.txt", "stop_times.txt"})
+    void rejectsAMissingFile(String fileName) {
+        feed.remove(fileName);
+        feed.assertInvalid(fileName + " is missing");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"America/New_York", ""})
+    @CsvSource({"agency.txt, agency_timezone", "routes.txt, route_type", "stops.txt, stop_name", "trips.txt, service_id",
+        "stop_times.txt, stop_sequence", "calendar.txt, sunday"})
+    void rejectsAMissingColumn(String fileName, String column) {
+        feed.replace(fileName, column, "other");
+        feed.assertInvalid(fileName + " is missing the column " + column);
+    }
+
+    /** Each line gives a file, the text to replace, its replacement and the expected message. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "stops.txt      | Y,Harbour     | ,Harbour       | row 3, stop_id: must not be blank",
+        "stops.txt      | Y,Harbour     | X,Harbour      | row 3, stop_id: X is repeated",
+        "stops.txt      | Y,Harbour     | Y,             | row 3, stop_name: must not be blank",
+        "stops.txt      | Y,Harbour     | Y,Harbour,Pier | row 3, whole row: has more values",
+        "routes.txt     | R,1           | ,1             | row 2, route_id: must not be blank",
+        "routes.txt     | R,1           | Q,1            | trips.txt, row 2, route_id: R is not in routes.txt",
+        "trips.txt      | R,DAILY,T1    | R,GHOST,T1     | row 2, service_id: GHOST is not in the calendar",
+        "trips.txt      | R,DAILY,T1    | R,DAILY,       | row 2, trip_id: must not be blank",
+        "trips.txt      | R,DAILY,T1    | R,DAILY,T2     | stop_times.txt, row 2, trip_id: T1 is not in trips.txt",
+        "stop_times.txt | ,X,3          | ,Z,3           | row 3, stop_id: Z is not in stops.txt",
+        "stop_times.txt | ,X,3          | ,X,20          | row 3, stop_sequence: 20 is repeated in trip T1",
+        "stop_times.txt | ,X,3          | ,X,-3          | row 3, stop_sequence: must be a whole number",
+        "stop_times.txt | ,X,3          | ,X,first       | row 3, stop_sequence: must be a whole number",
+        "stop_times.txt | 23:50:00      | 23:70:00       | row 3, arrival_time: Expected a time",
+        "stop_times.txt | 25:10:00,25   | 23:40:00,23    | trip T1, stop_sequence 20: goes back in time",
+        "stop_times.txt | 23:50:00      | 23:52:00       | trip T1, stop_sequence 3: goes back in time"})
+    void rejectsInvalidData(String fileName, String target, String replacement, String message) {
+        feed.replace(fileName, target, replacement == null ? "" : replacement);
+        feed.assertInvalid(message);
+    }
+
+    @Test
+    void rejectsTripsWithoutEnoughStops() {
+        feed.replace("stop_times.txt", "T1,25:10:00,25:10:00,Y,20\n", "");
+        feed.assertInvalid("stop_times.txt, trip T1: needs at least two stops");
+        feed.append("trips.txt", "R,DAILY,T1");
+        feed.assertInvalid("trips.txt, row 3, trip_id: T1 is repeated");
+        feed.put("trips.txt", "route_id,service_id,trip_id\n");
+        feed.assertInvalid("trips.txt has no trips");
+    }
+
+    @Test
+    void checksAgenciesOfRoutes() throws IOException {
+        feed.put("routes.txt", "route_id,route_type,agency_id\nR,1,DMRC\n");
+        feed.assertInvalid("routes.txt, row 2, agency_id: DMRC is not in agency.txt");
+        feed.put("agency.txt", "agency_id,agency_timezone\nDMRC,Asia/Kolkata\nNMRC,Asia/Kolkata\n");
+        feed.read();
+        feed.put("agency.txt", "agency_id,agency_timezone\nDMRC,Asia/Kolkata\nDMRC,Asia/Kolkata\n");
+        feed.assertInvalid("agency.txt, row 3, agency_id: DMRC is repeated");
+        feed.put("agency.txt", "agency_id,agency_timezone\nDMRC,Asia/Kolkata\n,Asia/Kolkata\n");
+        feed.assertInvalid("agency.txt, row 3, agency_id: must not be blank");
+    }
+
+    @Test
+    void rejectsFeaturesThatWouldGiveMisleadingJourneys() {
+        feed.replace("stop_times.txt", "T1,23:50:00,", "T1,,");
+        feed.assertUnsupported("stop_times.txt, row 3, arrival_time: is blank, and every stop needs an exact time");
+        feed.put("routes.txt", "route_id,route_type\nR,3\n");
+        feed.assertUnsupported("routes.txt, row 2, route_type: must be 1 (metro) but was '3'");
+        feed.put("frequencies.txt", "trip_id,start_time,end_time,headway_secs\n");
+        feed.assertUnsupported("frequencies.txt is not supported");
+    }
+
+    @Test
+    void rejectsApproximateTimes() {
+        feed.replace("stop_times.txt", "stop_sequence\n", "stop_sequence,timepoint\n");
+        feed.replace("stop_times.txt", ",Y,20\n", ",Y,20,0\n");
+        feed.assertUnsupported("stop_times.txt, row 2, timepoint: 0 means that the times are approximate");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"America/New_York", "UTC"})
     void rejectsAnyOtherAgencyTimezone(String timezone) {
         feed.replace("agency.txt", "Asia/Kolkata", timezone);
-        feed.assertRejected("agency_timezone must be Asia/Kolkata");
+        feed.assertUnsupported("agency.txt, row 2, agency_timezone: must be Asia/Kolkata");
     }
 
     @Test
     void rejectsAFeedWithoutAnAgency() {
         feed.put("agency.txt", "agency_name,agency_timezone\n");
-        feed.assertRejected("agency.txt has no agency");
+        feed.assertInvalid("agency.txt has no agency");
     }
 
     @Test
@@ -96,12 +128,6 @@ class GtfsReaderTest {
         feed.changeEveryFile(content -> "\uFEFF" + content);
 
         assertEquals(plain, feed.read());
-    }
-
-    @Test
-    void rejectsFilesItWouldOtherwiseIgnore() {
-        feed.put("frequencies.txt", "trip_id,start_time,end_time,headway_secs\n");
-        feed.assertRejected("frequencies.txt is not supported");
     }
 
     @Test
@@ -116,11 +142,11 @@ class GtfsReaderTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"pickup_type, 2", "pickup_type, 3", "drop_off_type, 2", "drop_off_type, x"})
+    @CsvSource({"pickup_type, 2", "pickup_type, 3", "drop_off_type, 2"})
     void rejectsStopsThatNeedArranging(String column, String type) {
         feed.replace("stop_times.txt", "stop_sequence\n", "stop_sequence," + column + "\n");
         feed.replace("stop_times.txt", ",X,3\n", ",X,3," + type + "\n");
-        feed.assertRejected(column + " " + type + " is not supported");
+        feed.assertUnsupported("stop_times.txt, row 3, " + column + ": " + type + " means that passengers must make an arrangement");
     }
 
     @Test
@@ -141,13 +167,13 @@ class GtfsReaderTest {
     @Test
     void rejectsUnclearStationStructure() {
         feed.put("stops.txt", "stop_id,stop_name,parent_station\nX,Old Town,\nY,Harbour platform,X\n");
-        feed.assertRejected("Stop Y has parent_station X, which is not a station");
+        feed.assertInvalid("stops.txt, row 3, parent_station: X is not a station");
         feed.put("stops.txt", "stop_id,stop_name,location_type,parent_station\nX,A,1,Y\nY,B,1,\n");
-        feed.assertRejected("Station X cannot have a parent_station");
+        feed.assertInvalid("stops.txt, row 2, parent_station: must be blank because X is a station");
         feed.put("stops.txt", "stop_id,stop_name,location_type\nX,Old Town,0\nY,Entrance,2\n");
-        feed.assertRejected("location_type 2 is not supported");
+        feed.assertUnsupported("stops.txt, row 3, location_type: 2");
         feed.put("stops.txt", "stop_id,stop_name,location_type\nX,Old Town,0\nY,Harbour,1\n");
-        feed.assertRejected("Unknown trip or stop in stop_times.txt: T1, Y");
+        feed.assertInvalid("stop_times.txt, row 2, stop_id: Y is not in stops.txt as a place where trains call");
     }
 
     @Test
@@ -165,15 +191,5 @@ class GtfsReaderTest {
                 """);
 
         assertEquals(withoutColumns, feed.read());
-    }
-
-    @Test
-    void rejectsBlankIdentifiers() {
-        feed.replace("trips.txt", "R,DAILY,T1", "R,DAILY,");
-        feed.assertRejected("Blank trip_id");
-        feed.replace("trips.txt", "R,DAILY,", "R,,T1");
-        feed.assertRejected("Blank service_id");
-        feed.append("stops.txt", " ,Nameless");
-        feed.assertRejected("Blank stop_id");
     }
 }

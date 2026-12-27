@@ -1,6 +1,7 @@
 package com.lasttrainhome;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,9 +12,9 @@ import com.lasttrainhome.planning.MeetingResult;
 import com.lasttrainhome.planning.MeetingResult.Outcome;
 import com.lasttrainhome.planning.Participant;
 import com.lasttrainhome.routing.Ride;
+import com.lasttrainhome.transit.DatasetSettings;
 import com.lasttrainhome.transit.GtfsReader;
 import com.lasttrainhome.transit.ServiceTime;
-import com.lasttrainhome.transit.WalkingDefaults;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -31,6 +32,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 class ParkLakeAcceptanceTest {
 
     private static final int TWO_MINUTES = 120;
+    private static final DatasetSettings SAMPLE =
+            DatasetSettings.simulation("Simulation · sample timetable", "Fictional timetable in this repository", 180);
     private static final Path FIXTURES = Path.of("..", "fixtures");
 
     static Stream<Arguments> scenariosWithAndWithoutChanges() throws IOException {
@@ -52,13 +55,18 @@ class ParkLakeAcceptanceTest {
 
         MeetingResult result = planner.findMeetings(date, people, minimumSeconds, TWO_MINUTES);
         List<Meeting> meetings = result.meetings();
+        assertTrue(result.complete());
+        assertEquals(SAMPLE, result.dataset().settings());
+        assertEquals(scenario.get("timetable").asText().equals("park-lake") ? "park-lake-8-trips" : "park-lake-9-trips",
+                result.dataset().feedVersion().orElseThrow());
         print(id, meetings);
 
         if (expected.get("outcome").asText().equals("FEASIBLE")) {
             assertRanking(expected.get("ranking"), meetings);
             return;
         }
-        assertEquals(new MeetingResult(Outcome.NO_MEETING, List.of(), true), result);
+        assertEquals(Outcome.NO_MEETING, result.outcome());
+        assertEquals(List.of(), meetings);
         Meeting longest = planner.findMeetings(date, people, 1, TWO_MINUTES).meetings().getFirst();
         assertEquals(expected.get("bestStation").asText(), longest.station().id());
         assertEquals(expected.get("bestMinutes").asInt() * 60, longest.durationSeconds());
@@ -118,7 +126,7 @@ class ParkLakeAcceptanceTest {
 
     private static MeetingPlanner planner(JsonNode scenario) throws IOException {
         Path zipFile = FIXTURES.resolve(scenario.get("timetable").asText() + ".zip");
-        return new MeetingPlanner(new GtfsReader(WalkingDefaults.simulation()).read(zipFile));
+        return new MeetingPlanner(new GtfsReader(SAMPLE).read(zipFile));
     }
 
     private static JsonNode scenario(String id) throws IOException {

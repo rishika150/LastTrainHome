@@ -3,8 +3,10 @@ package com.lasttrainhome.planning;
 import com.lasttrainhome.planning.MeetingResult.Outcome;
 import com.lasttrainhome.routing.GraphRouter;
 import com.lasttrainhome.routing.JourneySearch;
+import com.lasttrainhome.transit.DatasetInfo;
 import com.lasttrainhome.transit.Station;
 import com.lasttrainhome.transit.Timetable;
+import com.lasttrainhome.transit.TimetableSnapshot;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -17,10 +19,12 @@ public final class MeetingPlanner {
             Comparator.comparingInt((Overlap overlap) -> overlap.end() - overlap.start()).reversed()
                     .thenComparing(overlap -> overlap.station().id());
 
+    private final DatasetInfo dataset;
     private final Timetable timetable;
 
-    public MeetingPlanner(Timetable timetable) {
-        this.timetable = timetable;
+    public MeetingPlanner(TimetableSnapshot snapshot) {
+        dataset = snapshot.dataset();
+        timetable = snapshot.timetable();
     }
 
     /**
@@ -33,7 +37,7 @@ public final class MeetingPlanner {
             throw new IllegalArgumentException("A meeting needs participants and a positive minimum duration");
         }
         if (!timetable.covers(travelDate)) {
-            return new MeetingResult(Outcome.DATE_NOT_COVERED, List.of(), false);
+            return new MeetingResult(dataset, Outcome.DATE_NOT_COVERED, List.of(), false);
         }
         GraphRouter router = new GraphRouter(timetable, travelDate, bufferSeconds);
         // Two searches per person cover every station, so none are repeated for each station below.
@@ -49,7 +53,7 @@ public final class MeetingPlanner {
                 .toList();
         boolean complete = participants.stream()
                 .allMatch(person -> timetable.coversWindow(travelDate, person.availableFrom(), person.homeBy()));
-        return new MeetingResult(outcome(travelDate, meetings), meetings, complete);
+        return new MeetingResult(dataset, outcome(travelDate, meetings), meetings, complete);
     }
 
     private static Searches search(GraphRouter router, Participant person) {

@@ -1,192 +1,248 @@
 package com.lasttrainhome.transit;
 
-import static com.lasttrainhome.transit.GtfsTable.requiredId;
-import static com.lasttrainhome.transit.GtfsTable.rows;
-
-import java.io.IOException;
+import com.lasttrainhome.transit.ImportException.Reason;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.zip.ZipFile;
-import org.apache.commons.csv.CSVRecord;
+import java.util.stream.Collectors;
 
 /**
- * Reads stations, services and trips from a small GTFS ZIP.
+ * Imports a GTFS ZIP, stopping at the first problem.
  *
- * <p>Frequencies, station entrances and stops that need arranging by phone or with the driver are
- * rejected, because this reader cannot represent them. Times are Asia/Kolkata local times. That zone has no
- * daylight saving, so a service day always starts at midnight and lasts 24 hours.
+ * <p>Anything that could produce a misleading journey is rejected instead of being ignored. Times
+ * are Asia/Kolkata local times. That zone has no daylight saving, so a service day always starts at
+ * midnight and lasts 24 hours.
  */
 public final class GtfsReader {
 
     private static final String TIMEZONE = "Asia/Kolkata";
+    private static final String METRO = "1";
 
-    private final WalkingDefaults walkingDefaults;
+    private final DatasetSettings settings;
+    private final ImportLimits limits;
+    private final Clock clock;
 
-    public GtfsReader(WalkingDefaults walkingDefaults) {
-        this.walkingDefaults = walkingDefaults;
+    public GtfsReader(DatasetSettings settings) {
+        this(settings, ImportLimits.DEFAULT, Clock.systemUTC());
     }
 
-    public Timetable read(Path zipFile) throws IOException {
-        try (ZipFile zip = new ZipFile(zipFile.toFile())) {
-            if (zip.getEntry("frequencies.txt") != null) {
-                throw new IllegalArgumentException("frequencies.txt is not supported");
-            }
-            requireSupportedTimezone(zip);
-            List<Service> services = new CalendarReader().read(zip);
-            List<CSVRecord> stops = rows(zip, "stops.txt");
-            List<Station> stations = readStations(stops);
-            Map<String, String> stationByPlatform = readPlatforms(stops);
-            List<Trip> trips = readTrips(zip, services, stationByPlatform);
-            return new Timetable(stations, services, trips,
-                    new TransferReader(stationByPlatform, walkingDefaults).read(zip));
+    public GtfsReader(DatasetSettings settings, ImportLimits limits, Clock clock) {
+        this.settings = settings;
+        this.limits = limits;
+        this.clock = clock;
+    }
+
+    public TimetableSnapshot read(Path zipFile) {
+        try (GtfsArchive archive = new GtfsArchive(zipFile, limits)) {
+            Instant importedAt = clock.instant();
+            List<String> notes = new ArrayList<>();
+            Timetable timetable = readTimetable(archive, notes);
+            addNotes(notes, timetable);
+            return new TimetableSnapshot(new DatasetInfo(settings, timetable.feedInfo().version(), archive.checksum(),
+                    timetable.coveredFrom(), timetable.coveredUntil(), importedAt, notes), timetable);
         }
     }
 
-    private void requireSupportedTimezone(ZipFile zip) throws IOException {
-        List<CSVRecord> agencies = rows(zip, "agency.txt");
-        if (agencies.isEmpty()) {
-            throw new IllegalArgumentException("agency.txt has no agency");
+    private Timetable readTimetable(GtfsArchive archive, List<String> notes) {
+        if (archive.contains("frequencies.txt")) {
+            throw new ImportException(Reason.UNSUPPORTED, "frequencies.txt is not supported, because it gives no exact times");
         }
-        for (CSVRecord row : agencies) {
-            String timezone = row.get("agency_timezone");
-            if (!timezone.equals(TIMEZONE)) {
-                throw new IllegalArgumentException("agency_timezone must be " + TIMEZONE + " but was '" + timezone + "'");
-            }
-        }
+        Set<String> agencyIds = readAgencies(archive);
+        Set<String> routeIds = readRoutes(archive, agencyIds);
+        List<Service> services = new CalendarReader().read(archive);
+        StopReader stops = new StopReader(archive);
+        List<Trip> trips = readTrips(archive, routeIds, services, stops.stationByPlatform(), notes);
+        TransferRules transfers = new TransferReader(stops.stationByPlatform(), settings).read(archive);
+        return new Timetable(stops.stations(), services, trips, transfers, readFeedInfo(archive));
     }
 
-    /** A stop is a station when it has no parent. Its platforms, if any, are listed as separate stops. */
-    private List<Station> readStations(List<CSVRecord> stops) {
-        List<Station> stations = new ArrayList<>();
+    private Set<String> readAgencies(GtfsArchive archive) {
+        List<GtfsRow> rows = archive.rows("agency.txt", "agency_timezone");
         Set<String> ids = new HashSet<>();
-        for (CSVRecord row : stops) {
-            String id = requiredId(row, "stop_id");
+        for (GtfsRow row : rows) {
+            String timezone = row.required("agency_timezone");
+            if (!timezone.equals(TIMEZONE)) {
+                throw row.unsupported("agency_timezone", "must be " + TIMEZONE + " but was '" + timezone + "'");
+            }
+            // The ID may be left out only when there is a single agency.
+            String id = rows.size() > 1 ? row.required("agency_id") : row.optional("agency_id");
             if (!ids.add(id)) {
-                throw new IllegalArgumentException("Repeated stop_id " + id);
-            }
-            if (parent(row).isEmpty()) {
-                stations.add(new Station(id, row.get("stop_name")));
-            } else if (isStation(row)) {
-                throw new IllegalArgumentException("Station " + id + " cannot have a parent_station");
+                throw row.invalid("agency_id", id + " is repeated");
             }
         }
-        return stations;
+        if (ids.isEmpty()) {
+            throw new ImportException(Reason.INVALID_DATA, "agency.txt has no agency");
+        }
+        return ids;
     }
 
-    /** Maps each stop where trains can call to its station. */
-    private Map<String, String> readPlatforms(List<CSVRecord> stops) {
-        Set<String> parents = new HashSet<>();
-        for (CSVRecord row : stops) {
-            if (isStation(row)) {
-                parents.add(row.get("stop_id"));
+    private Set<String> readRoutes(GtfsArchive archive, Set<String> agencyIds) {
+        Set<String> ids = new HashSet<>();
+        for (GtfsRow row : archive.rows("routes.txt", "route_id", "route_type")) {
+            String id = row.required("route_id");
+            if (!ids.add(id)) {
+                throw row.invalid("route_id", id + " is repeated");
+            }
+            String agencyId = agencyIds.size() > 1 ? row.required("agency_id") : row.optional("agency_id");
+            if (!agencyId.isEmpty() && !agencyIds.contains(agencyId)) {
+                throw row.invalid("agency_id", agencyId + " is not in agency.txt");
+            }
+            String type = row.required("route_type");
+            if (!type.equals(METRO)) {
+                throw row.unsupported("route_type", "must be " + METRO + " (metro) but was '" + type + "'");
             }
         }
-        Map<String, String> stationByPlatform = new HashMap<>();
-        for (CSVRecord row : stops) {
-            String id = row.get("stop_id");
-            String parent = parent(row);
-            if (!parent.isEmpty() && !parents.contains(parent)) {
-                throw new IllegalArgumentException("Stop " + id + " has parent_station " + parent + ", which is not a station");
-            }
-            if (!isStation(row)) {
-                stationByPlatform.put(id, parent.isEmpty() ? id : parent);
-            }
-        }
-        return stationByPlatform;
+        return ids;
     }
 
-    private List<Trip> readTrips(ZipFile zip, List<Service> services, Map<String, String> stationByPlatform)
-            throws IOException {
-        Set<String> serviceIds = new HashSet<>(services.stream().map(Service::id).toList());
+    private List<Trip> readTrips(GtfsArchive archive, Set<String> routeIds, List<Service> services,
+            Map<String, String> stationByPlatform, List<String> notes) {
+        Set<String> serviceIds = services.stream().map(Service::id).collect(Collectors.toSet());
         Map<String, String> serviceByTrip = new LinkedHashMap<>();
         // The inner map orders each trip's stops by stop_sequence, since rows may appear in any order.
         Map<String, TreeMap<Integer, StopTime>> stopsByTrip = new LinkedHashMap<>();
-        for (CSVRecord row : rows(zip, "trips.txt")) {
-            String serviceId = requiredId(row, "service_id");
-            if (!serviceIds.contains(serviceId)) {
-                throw new IllegalArgumentException("Unknown service_id " + serviceId + " in trips.txt");
-            }
-            String tripId = requiredId(row, "trip_id");
+        Set<String> blockIds = new HashSet<>();
+        boolean linkedTrips = false;
+        for (GtfsRow row : archive.rows("trips.txt", "route_id", "service_id", "trip_id")) {
+            requireKnown(row, "route_id", routeIds, "routes.txt");
+            requireKnown(row, "service_id", serviceIds, "the calendar");
+            String tripId = row.required("trip_id");
             if (stopsByTrip.put(tripId, new TreeMap<>()) != null) {
-                throw new IllegalArgumentException("Repeated trip_id " + tripId);
+                throw row.invalid("trip_id", tripId + " is repeated");
             }
-            serviceByTrip.put(tripId, serviceId);
+            serviceByTrip.put(tripId, row.required("service_id"));
+            String blockId = row.optional("block_id");
+            linkedTrips |= !blockId.isEmpty() && !blockIds.add(blockId);
+        }
+        if (linkedTrips) {
+            notes.add("Some trips are linked by block_id. Staying on such a train is counted as a change");
+        }
+        if (stopsByTrip.isEmpty()) {
+            throw new ImportException(Reason.INVALID_DATA, "trips.txt has no trips");
         }
 
-        for (CSVRecord row : rows(zip, "stop_times.txt")) {
-            String tripId = row.get("trip_id");
-            String platformId = row.get("stop_id");
-            String stationId = stationByPlatform.get(platformId);
-            TreeMap<Integer, StopTime> stops = stopsByTrip.get(tripId);
-            if (stops == null || stationId == null) {
-                throw new IllegalArgumentException("Unknown trip or stop in stop_times.txt: " + tripId + ", " + platformId);
-            }
-            StopTime stopTime = new StopTime(stationId, platformId,
-                    ServiceTime.parse(row.get("arrival_time")), ServiceTime.parse(row.get("departure_time")),
-                    isAllowed(row, "pickup_type"), isAllowed(row, "drop_off_type"));
-            if (stops.put(Integer.valueOf(row.get("stop_sequence")), stopTime) != null) {
-                throw new IllegalArgumentException("Repeated stop_sequence in trip " + tripId);
+        for (GtfsRow row : archive.rows("stop_times.txt",
+                "trip_id", "arrival_time", "departure_time", "stop_id", "stop_sequence")) {
+            requireKnown(row, "trip_id", stopsByTrip.keySet(), "trips.txt");
+            requireKnown(row, "stop_id", stationByPlatform.keySet(), "stops.txt as a place where trains call");
+            TreeMap<Integer, StopTime> stops = stopsByTrip.get(row.required("trip_id"));
+            if (stops.put(sequence(row), readStopTime(row, stationByPlatform)) != null) {
+                throw row.invalid("stop_sequence", row.required("stop_sequence") + " is repeated in trip " + row.required("trip_id"));
             }
         }
 
         List<Trip> trips = new ArrayList<>();
         stopsByTrip.forEach((tripId, stops) -> {
-            Trip trip = new Trip(tripId, serviceByTrip.get(tripId), List.copyOf(stops.values()));
-            requireForwardInTime(trip);
-            trips.add(trip);
+            requireForwardInTime(tripId, stops);
+            trips.add(new Trip(tripId, serviceByTrip.get(tripId), List.copyOf(stops.values())));
         });
         return trips;
     }
 
-    private static boolean isStation(CSVRecord row) {
-        String type = optional(row, "location_type");
-        return switch (type) {
-            case "", "0" -> false;
-            case "1" -> true;
-            default -> throw unsupported("location_type", type, row);
-        };
+    private static StopTime readStopTime(GtfsRow row, Map<String, String> stationByPlatform) {
+        if (row.optional("timepoint").equals("0")) {
+            throw row.unsupported("timepoint", "0 means that the times are approximate, and exact times are needed");
+        }
+        String platformId = row.required("stop_id");
+        return new StopTime(stationByPlatform.get(platformId), platformId, time(row, "arrival_time"), time(row, "departure_time"),
+                isAllowed(row, "pickup_type"), isAllowed(row, "drop_off_type"));
     }
 
-    private static String parent(CSVRecord row) {
-        return optional(row, "parent_station");
+    private static int time(GtfsRow row, String column) {
+        if (row.optional(column).isEmpty()) {
+            throw row.unsupported(column, "is blank, and every stop needs an exact time");
+        }
+        try {
+            return ServiceTime.parse(row.required(column));
+        } catch (IllegalArgumentException problem) {
+            throw row.invalid(column, problem.getMessage());
+        }
+    }
+
+    private static int sequence(GtfsRow row) {
+        String text = row.required("stop_sequence");
+        if (!text.matches("\\d{1,9}")) {
+            throw row.invalid("stop_sequence", "must be a whole number from 0 but was '" + text + "'");
+        }
+        return Integer.parseInt(text);
     }
 
     /** Reads pickup_type or drop_off_type, where 0 or blank means yes and 1 means no. */
-    private static boolean isAllowed(CSVRecord row, String column) {
-        String type = optional(row, column);
+    private static boolean isAllowed(GtfsRow row, String column) {
+        String type = row.optional(column);
         return switch (type) {
             case "", "0" -> true;
             case "1" -> false;
-            default -> throw unsupported(column, type, row);
+            case "2", "3" -> throw row.unsupported(column, type + " means that passengers must make an arrangement");
+            default -> throw row.invalid(column, "must be from 0 to 3 but was '" + type + "'");
         };
     }
 
-    private static String optional(CSVRecord row, String column) {
-        return row.isSet(column) ? row.get(column) : "";
+    private static void requireKnown(GtfsRow row, String column, Set<String> known, String where) {
+        String id = row.required(column);
+        if (!known.contains(id)) {
+            throw row.invalid(column, id + " is not in " + where);
+        }
     }
 
-    private static IllegalArgumentException unsupported(String column, String value, CSVRecord row) {
-        return new IllegalArgumentException(
-                column + " " + value + " is not supported, in row " + row.getRecordNumber());
-    }
-
-    private void requireForwardInTime(Trip trip) {
-        if (trip.stopTimes().size() < 2) {
-            throw new IllegalArgumentException("Trip " + trip.id() + " needs at least two stops");
+    private static void requireForwardInTime(String tripId, TreeMap<Integer, StopTime> stops) {
+        if (stops.size() < 2) {
+            throw new ImportException(Reason.INVALID_DATA, "stop_times.txt, trip " + tripId + ": needs at least two stops");
         }
         int previousDeparture = 0;
-        for (StopTime stop : trip.stopTimes()) {
-            if (stop.arrival() < previousDeparture || stop.departure() < stop.arrival()) {
-                throw new IllegalArgumentException("Trip " + trip.id() + " goes back in time at " + stop.stationId());
+        for (Map.Entry<Integer, StopTime> stop : stops.entrySet()) {
+            if (stop.getValue().arrival() < previousDeparture || stop.getValue().departure() < stop.getValue().arrival()) {
+                throw new ImportException(Reason.INVALID_DATA,
+                        "stop_times.txt, trip " + tripId + ", stop_sequence " + stop.getKey() + ": goes back in time");
             }
-            previousDeparture = stop.departure();
+            previousDeparture = stop.getValue().departure();
+        }
+    }
+
+    private static FeedInfo readFeedInfo(GtfsArchive archive) {
+        if (!archive.contains("feed_info.txt")) {
+            return FeedInfo.NONE;
+        }
+        List<GtfsRow> rows = archive.rows("feed_info.txt");
+        if (rows.isEmpty()) {
+            return FeedInfo.NONE;
+        }
+        if (rows.size() > 1) {
+            throw new ImportException(Reason.INVALID_DATA, "feed_info.txt must have only one row of information");
+        }
+        GtfsRow row = rows.getFirst();
+        Optional<LocalDate> start = optionalDate(row, "feed_start_date");
+        Optional<LocalDate> end = optionalDate(row, "feed_end_date");
+        if (start.isPresent() && end.isPresent() && end.get().isBefore(start.get())) {
+            throw row.invalid("feed_end_date", "is before feed_start_date");
+        }
+        return new FeedInfo(Optional.of(row.optional("feed_version")).filter(version -> !version.isEmpty()), start, end);
+    }
+
+    private static Optional<LocalDate> optionalDate(GtfsRow row, String column) {
+        return row.optional(column).isEmpty() ? Optional.empty() : Optional.of(row.date(column));
+    }
+
+    /** Facts that a person should know, although none of them makes a journey wrong. */
+    private void addNotes(List<String> notes, Timetable timetable) {
+        settings.assumedWalkingSeconds().ifPresent(seconds -> notes.add(
+                "Where no walking time is published or reviewed, changing trains is assumed to take " + seconds + " seconds"));
+        LocalDate from = timetable.coveredFrom();
+        LocalDate until = timetable.coveredUntil();
+        if (timetable.services().stream().anyMatch(each -> each.firstDate().isBefore(from) || each.lastDate().isAfter(until))) {
+            notes.add("Trains outside the published dates, " + from + " to " + until + ", are not used");
+        }
+        if (timetable.services().stream().anyMatch(each -> each.firstDate().isAfter(from) || each.lastDate().isBefore(until))) {
+            notes.add("Some services run for only part of the covered dates, " + from + " to " + until);
         }
     }
 }

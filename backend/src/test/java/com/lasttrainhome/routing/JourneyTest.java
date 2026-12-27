@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.lasttrainhome.routing.StationTime.Checked;
+import com.lasttrainhome.transit.FeedInfo;
 import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.StopTime;
@@ -56,7 +57,7 @@ class JourneyTest {
     @Test
     void anAssumedWalkIsMarkedOnTheChange() {
         TransferRules assumed = new TransferRules(Map.of("M/1", Map.of("M/2", new Walk(180, true))));
-        Timetable simulation = new Timetable(twoLines.stations(), twoLines.services(), twoLines.trips(), assumed);
+        Timetable simulation = new Timetable(twoLines.stations(), twoLines.services(), twoLines.trips(), assumed, FeedInfo.NONE);
 
         assertEquals(List.of(new Change("M", 180, 420, true)), outbound(simulation, "X", "Z", 1).changes());
         assertEquals(List.of(new Change("M", 180, 420, true)), homeward(simulation, "X", "Z", 1).changes());

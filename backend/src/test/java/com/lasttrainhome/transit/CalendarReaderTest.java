@@ -94,57 +94,57 @@ class CalendarReaderTest {
     @ValueSource(strings = {"20270229", "20271301", "2027-1-5", "2027011", "20270115+0530", "today", ""})
     void rejectsDatesThatAreNotReal(String date) {
         feed.replace("calendar.txt", "20271231", date);
-        feed.assertRejected("end_date must be a real date");
+        feed.assertInvalid(date.isEmpty() ? "calendar.txt, row 2, end_date: must not be blank" : "calendar.txt, row 2, end_date: must be a real date");
         feed.replace("calendar.txt", "," + "20270101," + date, ",20270101,20271231");
         feed.put("calendar_dates.txt", EXCEPTIONS + "DAILY," + date + ",1\n");
-        feed.assertRejected("date must be a real date");
+        feed.assertInvalid(date.isEmpty() ? "calendar_dates.txt, row 2, date: must not be blank" : "calendar_dates.txt, row 2, date: must be a real date");
     }
 
     @Test
     void rejectsAServiceThatEndsBeforeItStarts() {
         feed.replace("calendar.txt", "20271231", "20261231");
-        feed.assertRejected("Service DAILY ends before it starts");
+        feed.assertInvalid("calendar.txt, row 2, end_date: is before start_date for service DAILY");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"2", "", "yes"})
     void rejectsAnUnclearWeekday(String value) {
         feed.replace("calendar.txt", "DAILY,1,1,1,1,1,1,1", "DAILY,1,1,1,1,1,1," + value);
-        feed.assertRejected("sunday must be 0 or 1");
+        feed.assertInvalid("calendar.txt, row 2, sunday: must");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"0", "3", ""})
     void rejectsAnUnknownExceptionType(String type) {
         feed.put("calendar_dates.txt", EXCEPTIONS + "DAILY,20270115," + type + "\n");
-        feed.assertRejected("exception_type must be 1 or 2");
+        feed.assertInvalid("calendar_dates.txt, row 2, exception_type: must");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"1", "2"})
     void rejectsTwoExceptionsForOneDate(String secondType) {
         feed.put("calendar_dates.txt", EXCEPTIONS + "DAILY,20270115,1\nDAILY,20270115," + secondType + "\n");
-        feed.assertRejected("two exceptions on 2027-01-15");
+        feed.assertInvalid("calendar_dates.txt, row 3, date: service DAILY already has an exception on 2027-01-15");
     }
 
     @Test
     void rejectsAServiceKnownOnlyFromRemovedDates() {
         feed.put("calendar_dates.txt", EXCEPTIONS + "DIALY,20270115,2\n");
-        feed.assertRejected("Service DIALY only has removed dates");
+        feed.assertInvalid("calendar_dates.txt, service DIALY: has only removed dates");
     }
 
     @Test
     void rejectsRepeatedAndBlankServices() {
         feed.put("calendar_dates.txt", EXCEPTIONS + ",20270115,1\n");
-        feed.assertRejected("Blank service_id");
+        feed.assertInvalid("calendar_dates.txt, row 2, service_id: must not be blank");
         feed.append("calendar.txt", "DAILY,1,1,1,1,1,1,1,20280101,20281231");
-        feed.assertRejected("Repeated service_id");
+        feed.assertInvalid("calendar.txt, row 3, service_id: DAILY is repeated");
     }
 
     @Test
     void rejectsAFeedWithNoCalendar() {
         feed.remove("calendar.txt");
-        feed.assertRejected("needs calendar.txt or calendar_dates.txt");
+        feed.assertInvalid("calendar.txt and calendar_dates.txt are both missing");
     }
 
     private Service onlyService() throws IOException {

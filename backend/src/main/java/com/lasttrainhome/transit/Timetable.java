@@ -8,7 +8,8 @@ import java.util.List;
 import java.util.Set;
 
 /** An immutable timetable. Sorting by ID keeps results independent of row order in the source file. */
-public record Timetable(List<Station> stations, List<Service> services, List<Trip> trips, TransferRules transfers) {
+public record Timetable(List<Station> stations, List<Service> services, List<Trip> trips, TransferRules transfers,
+        FeedInfo feedInfo) {
 
     public static final int SECONDS_PER_DAY = 24 * 60 * 60;
 
@@ -18,8 +19,30 @@ public record Timetable(List<Station> stations, List<Service> services, List<Tri
         trips = trips.stream().sorted(Comparator.comparing(Trip::id)).toList();
     }
 
+    /**
+     * Whether the timetable can be relied on for a date, including to say that nothing runs.
+     *
+     * <p>Dates published by the feed decide this when it gives any. A published period that is longer
+     * than the calendar states that there is no service on the extra dates, and trains outside the
+     * period are not reliable. Otherwise a date is covered when at least one service covers it.
+     */
     public boolean covers(LocalDate date) {
+        if (feedInfo.hasDates()) {
+            return !date.isBefore(coveredFrom()) && !date.isAfter(coveredUntil());
+        }
         return services.stream().anyMatch(service -> service.covers(date));
+    }
+
+    /** The first covered date. Where the feed publishes none, it is the first date of any service. */
+    public LocalDate coveredFrom() {
+        return feedInfo.start().orElseGet(() ->
+                services.stream().map(Service::firstDate).min(Comparator.naturalOrder()).orElseThrow());
+    }
+
+    /** The last covered date. Where the feed publishes none, it is the last date of any service. */
+    public LocalDate coveredUntil() {
+        return feedInfo.end().orElseGet(() ->
+                services.stream().map(Service::lastDate).max(Comparator.naturalOrder()).orElseThrow());
     }
 
     public boolean hasTrainsOn(LocalDate serviceDate) {
@@ -65,6 +88,9 @@ public record Timetable(List<Station> stations, List<Service> services, List<Tri
     }
 
     private List<Trip> tripsOn(LocalDate serviceDate) {
+        if (!covers(serviceDate)) {
+            return List.of();
+        }
         Set<String> running = new HashSet<>();
         for (Service service : services) {
             if (service.runsOn(serviceDate)) {

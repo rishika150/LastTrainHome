@@ -1,6 +1,7 @@
 package com.lasttrainhome.planning;
 
 import static com.lasttrainhome.TestTimetables.DATE;
+import static com.lasttrainhome.TestTimetables.snapshot;
 import static com.lasttrainhome.TestTimetables.timetable;
 import static com.lasttrainhome.TestTimetables.trip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -130,7 +131,7 @@ class MeetingPlannerTest {
     }
 
     private static MeetingPlanner planner(Trip... trips) {
-        return new MeetingPlanner(timetable(trips));
+        return new MeetingPlanner(snapshot(timetable(trips)));
     }
 
     private static int at(String time) {

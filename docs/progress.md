@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** Stage 2C-2 is complete. Stage 2D has not started.
+**Current state:** Stage 2D-1 is complete. Stage 2D-2 has not started.
 
 | Stage | Status |
 |---|---|
@@ -10,14 +10,34 @@
 | 2B · Time-expanded graph and Dijkstra | Complete, 27 December 2026 |
 | 2C-1 · Transfer rules and graph | Complete, 27 December 2026 |
 | 2C-2 · Journey reconstruction and planner | Complete, 27 December 2026 |
-| 2D · Import validation and immutable snapshots | Not started |
+| 2D-1 · Import validation and dataset identity | Complete, 27 December 2026 |
+| 2D-2 · Snapshot publication and concurrency | Not started |
 | 3 to 7 | Not started |
+
+## Stage 2D-1 evidence
+
+Imports stop at the first problem and say where it is. Only a dataset marked as a simulation can use assumed walking times, and every result carries its dataset. [data-import.md](data-import.md) gives the rules.
+
+224 tests ran and passed, including the unchanged Park and Lake results.
+
+One-off checks, not kept in the project:
+
+- 24 awkward feeds were tried before and after. Twelve had been accepted. Ten of those are now rejected with a precise message, and the other two are valid and accepted.
+- 2,000 random plans with published dates gave the same results as timetables whose services were cancelled outside those dates.
+- 2,000 random plans still matched a separate calculation from the feed files.
+- The tests failed for twelve deliberate faults. A thirteenth, ignoring a file that changes during import, was missed at first. Testing it showed that the importer could record the checksum of a newer file than the one it read, so it now works from a private copy.
+
+Current limits:
+
+- `SCHEDULED` records a person's decision. The code cannot confirm permission or accuracy.
+- Trips linked by `block_id` are noted, and staying on such a train counts as a change.
+- Without published dates, one service that has expired can be hidden by another that is current.
 
 ## Stage 2C-2 evidence
 
 The router builds whole journeys and the planner uses it, with a change limit for each person and one buffer for the group. `DirectRouter` is now a test reference for journeys without changes.
 
-179 tests ran and passed, including the unchanged Park and Lake results with no changes and with up to three. Every journey built in the router tests is also checked against the timetable and transfer rules by code that does not use the graph.
+179 tests ran and passed at the end of the stage, including the unchanged Park and Lake results with no changes and with up to three. Every journey built in the router tests is also checked against the timetable and transfer rules by code that does not use the graph.
 
 One-off checks, not kept in the project:
 
@@ -82,7 +102,7 @@ Current limits:
 
 - Near the edge of the timetable's dates, trains from an uncovered day are unknown. Those results are marked incomplete and may miss an option.
 - A date counts as covered when any one service covers it, even if another service in the feed has expired.
-- Feeds with frequencies are rejected. `feed_info.txt` dates are not compared with the calendar.
+- Feeds with frequencies are rejected.
 - Stops are matched by ID only. Platforms listed as unrelated stops would be treated as different stations.
 - Stations are ranked by meeting length, then station ID. Reserved travel time, the reported shortfall and suggested changes come in Stage 3.
 
@@ -157,6 +177,6 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 
 ## Next action
 
-**Mandatory in Stage 2D: simulation labelling.** Assumed walking times must only be possible for a dataset marked as a simulation, enforced by the code and not left to the caller. Results must carry the dataset label, and assumed walks must be shown as assumed. Stage 2D cannot be completed without this.
+Stage 2D-2: keep the current timetable in one place, replace it in a single step only after a successful import, and test this with several threads.
 
-The rest of Stage 2D: full import validation with a clear report, checksums and dataset details, `feed_info.txt` dates, and safe replacement of an immutable timetable.
+When results are displayed, the dataset label, assumed walks and incomplete coverage must be shown.

@@ -1,8 +1,10 @@
 package com.lasttrainhome.transit;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.lasttrainhome.transit.ImportException.Reason;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -16,11 +18,14 @@ import java.util.zip.ZipOutputStream;
 /** A small valid feed that a test can change before reading it. */
 final class TestFeed {
 
+    static final DatasetSettings SIMULATION = DatasetSettings.simulation("Test", "Written in a test", 180);
+
     private final Path zipFile;
     private final Map<String, String> files = new HashMap<>();
 
     TestFeed(Path folder) {
         zipFile = folder.resolve("feed.zip");
+        files.put("routes.txt", "route_id,route_type\nR,1\n");
         files.put("agency.txt", "agency_name,agency_timezone\nMetro,Asia/Kolkata\n");
         files.put("calendar.txt", """
                 service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date
@@ -57,21 +62,34 @@ final class TestFeed {
     }
 
     Timetable read() throws IOException {
-        return read(WalkingDefaults.simulation());
+        return read(SIMULATION);
     }
 
-    Timetable read(WalkingDefaults defaults) throws IOException {
+    Timetable read(DatasetSettings settings) throws IOException {
+        return new GtfsReader(settings).read(write()).timetable();
+    }
+
+    Path write() throws IOException {
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(zipFile))) {
             for (Map.Entry<String, String> file : files.entrySet()) {
                 zip.putNextEntry(new ZipEntry(file.getKey()));
                 zip.write(file.getValue().getBytes(StandardCharsets.UTF_8));
             }
         }
-        return new GtfsReader(defaults).read(zipFile);
+        return zipFile;
     }
 
-    void assertRejected(String expectedMessage) {
-        String message = assertThrows(IllegalArgumentException.class, () -> read()).getMessage();
-        assertTrue(message.contains(expectedMessage), message);
+    void assertInvalid(String expectedMessage) {
+        assertRejected(Reason.INVALID_DATA, expectedMessage);
+    }
+
+    void assertUnsupported(String expectedMessage) {
+        assertRejected(Reason.UNSUPPORTED, expectedMessage);
+    }
+
+    private void assertRejected(Reason reason, String expectedMessage) {
+        ImportException problem = assertThrows(ImportException.class, () -> read());
+        assertTrue(problem.getMessage().contains(expectedMessage), problem.getMessage());
+        assertEquals(reason, problem.reason());
     }
 }

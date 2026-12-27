@@ -1,20 +1,26 @@
 package com.lasttrainhome;
 
 import com.lasttrainhome.routing.Ride;
+import com.lasttrainhome.transit.DatasetInfo;
+import com.lasttrainhome.transit.DatasetSettings;
+import com.lasttrainhome.transit.FeedInfo;
 import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.Station;
 import com.lasttrainhome.transit.StopTime;
 import com.lasttrainhome.transit.Timetable;
+import com.lasttrainhome.transit.TimetableSnapshot;
 import com.lasttrainhome.transit.TransferRules;
 import com.lasttrainhome.transit.TransferRules.Walk;
 import com.lasttrainhome.transit.Trip;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -64,7 +70,7 @@ public final class TestTimetables {
         Map<String, Map<String, Walk>> rules = new HashMap<>();
         walks.forEach((from, byPlatform) -> byPlatform.forEach((to, seconds) ->
                 rules.computeIfAbsent(from, id -> new HashMap<>()).put(to, new Walk(seconds, false))));
-        return new Timetable(stations, services, List.of(trips), new TransferRules(rules));
+        return new Timetable(stations, services, List.of(trips), new TransferRules(rules), FeedInfo.NONE);
     }
 
     /** A short form of a ride for comparisons, such as "T1 2027-01-15 X 10:00:00 Y 10:20:00". */
@@ -76,6 +82,13 @@ public final class TestTimetables {
     public static String describe(String tripId, LocalDate serviceDate, String from, int departure, String to, int arrival) {
         return String.join(" ", tripId, serviceDate.toString(),
                 from, ServiceTime.format(departure), to, ServiceTime.format(arrival));
+    }
+
+    /** Gives a timetable an identity, for tests that do not import one. */
+    public static TimetableSnapshot snapshot(Timetable timetable) {
+        DatasetInfo dataset = new DatasetInfo(DatasetSettings.simulation("Test", "Written in a test", 0),
+                Optional.empty(), "none", timetable.coveredFrom(), timetable.coveredUntil(), Instant.EPOCH, List.of());
+        return new TimetableSnapshot(dataset, timetable);
     }
 
     private static List<StopTime> stops(Trip... trips) {

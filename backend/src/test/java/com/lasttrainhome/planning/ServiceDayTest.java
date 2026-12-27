@@ -1,6 +1,7 @@
 package com.lasttrainhome.planning;
 
 import static com.lasttrainhome.TestTimetables.describe;
+import static com.lasttrainhome.TestTimetables.snapshot;
 import static com.lasttrainhome.TestTimetables.timetable;
 import static com.lasttrainhome.TestTimetables.tripOn;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,6 +13,7 @@ import com.lasttrainhome.routing.GraphRouter;
 import com.lasttrainhome.routing.Journey;
 import com.lasttrainhome.routing.JourneySearch;
 import com.lasttrainhome.routing.Ride;
+import com.lasttrainhome.transit.FeedInfo;
 import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.Station;
@@ -21,6 +23,7 @@ import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -151,7 +154,7 @@ class ServiceDayTest {
         Participant host = new Participant("P", "M", "M", at("20:00:00"), at("26:00:00"), 0);
         Participant guest = new Participant("Q", "X", "X", at("20:30:00"), at("25:40:00"), 0);
 
-        MeetingResult result = new MeetingPlanner(timetable).findMeetings(FRIDAY, List.of(host, guest), 60, 0);
+        MeetingResult result = new MeetingPlanner(snapshot(timetable)).findMeetings(FRIDAY, List.of(host, guest), 60, 0);
 
         Meeting best = result.meetings().getFirst();
         assertEquals("M", best.station().id());
@@ -169,6 +172,22 @@ class ServiceDayTest {
         assertEquals(Outcome.NO_SERVICE, outcome(timetable, SATURDAY, 60));
         assertEquals(Outcome.DATE_NOT_COVERED, outcome(timetable, LocalDate.of(2026, 12, 31), 60));
         assertEquals(Outcome.DATE_NOT_COVERED, outcome(timetable, LocalDate.of(2028, 1, 1), 60));
+    }
+
+    @Test
+    void datesPublishedByTheFeedDecideTheOutcome() {
+        Timetable calendarOnly = timetable(List.of(DAILY),
+                tripOn("ALL", "OUT", "X 10:00:00", "M 10:20:00"), tripOn("ALL", "BACK", "M 11:20:00", "X 11:40:00"));
+        FeedInfo published = new FeedInfo(Optional.empty(),
+                Optional.of(LocalDate.of(2027, 3, 1)), Optional.of(LocalDate.of(2028, 1, 31)));
+        Timetable timetable = new Timetable(calendarOnly.stations(), calendarOnly.services(), calendarOnly.trips(),
+                calendarOnly.transfers(), published);
+
+        assertEquals(Outcome.FOUND, outcome(calendarOnly, FRIDAY, 60));
+        assertEquals(Outcome.DATE_NOT_COVERED, outcome(timetable, FRIDAY, 60), "in the calendar but not reliable");
+        assertEquals(Outcome.FOUND, outcome(timetable, LocalDate.of(2027, 3, 1), 60));
+        assertEquals(Outcome.NO_SERVICE, outcome(timetable, LocalDate.of(2028, 1, 15), 60), "covered, with no trains");
+        assertEquals(Outcome.DATE_NOT_COVERED, outcome(timetable, LocalDate.of(2028, 2, 1), 60));
     }
 
     @Test
@@ -190,14 +209,15 @@ class ServiceDayTest {
         List<Participant> untilMorning = List.of(new Participant("P", "M", "M", at("20:00:00"), at("30:00:00"), 0),
                 new Participant("Q", "X", "X", at("20:00:00"), at("30:00:00"), 0));
         List<Participant> untilMidnight = List.of(new Participant("P", "M", "M", at("20:00:00"), at("24:00:00"), 0));
-        MeetingPlanner planner = new MeetingPlanner(timetable);
+        MeetingPlanner planner = new MeetingPlanner(snapshot(timetable));
 
         MeetingResult dayBefore = planner.findMeetings(lastDate.minusDays(1), untilMorning, 60, 0);
         assertEquals(Outcome.FOUND, dayBefore.outcome());
         assertTrue(dayBefore.complete());
 
         MeetingResult last = planner.findMeetings(lastDate, untilMorning, 60, 0);
-        assertEquals(new MeetingResult(Outcome.NO_MEETING, List.of(), false), last);
+        assertEquals(Outcome.NO_MEETING, last.outcome());
+        assertFalse(last.complete());
         assertTrue(planner.findMeetings(lastDate, untilMidnight, 60, 0).complete());
     }
 
@@ -237,7 +257,7 @@ class ServiceDayTest {
         List<Participant> people = List.of(
                 new Participant("P", "M", "M", at("09:00:00"), at("12:00:00"), 0),
                 new Participant("Q", "X", "X", at("09:50:00"), at("12:00:00"), 0));
-        return new MeetingPlanner(timetable).findMeetings(date, people, minimumSeconds, 0).outcome();
+        return new MeetingPlanner(snapshot(timetable)).findMeetings(date, people, minimumSeconds, 0).outcome();
     }
 
     private static Service service(String id, Set<DayOfWeek> days, Set<LocalDate> added, Set<LocalDate> removed) {
