@@ -71,7 +71,7 @@ Open **http://localhost:8095**. `docker compose down` stops everything and keeps
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
   browser[Browser<br>React] -->|/api| web[nginx]
   web --> api
   subgraph backend [Spring Boot]
