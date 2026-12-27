@@ -5,6 +5,7 @@ import com.lasttrainhome.planning.GroupSearch.PersonSearch;
 import com.lasttrainhome.planning.MeetingResult.Outcome;
 import com.lasttrainhome.routing.GraphRouter;
 import com.lasttrainhome.routing.Journey;
+import com.lasttrainhome.routing.Router;
 import com.lasttrainhome.transit.DatasetInfo;
 import com.lasttrainhome.transit.Timetable;
 import com.lasttrainhome.transit.TimetableSnapshot;
@@ -18,7 +19,7 @@ import java.util.OptionalInt;
  * Finds the best stations where everyone can meet for long enough and still get home.
  *
  * <p>A planner uses the snapshot it was given for every search and journey, whatever happens to the
- * timetable store meanwhile. Create one for each request from the store's current snapshot.
+ * timetable store meanwhile. It keeps nothing between requests, so many can share it.
  */
 public final class MeetingPlanner {
 
@@ -28,10 +29,18 @@ public final class MeetingPlanner {
 
     private final DatasetInfo dataset;
     private final Timetable timetable;
+    private final RouterSource routers;
 
     public MeetingPlanner(TimetableSnapshot snapshot) {
+        this(snapshot, (travelDate, bufferSeconds, until) ->
+                new GraphRouter(snapshot.timetable(), travelDate, bufferSeconds, until));
+    }
+
+    /** Uses routers from elsewhere, which must be for the snapshot's timetable. */
+    public MeetingPlanner(TimetableSnapshot snapshot, RouterSource routers) {
         dataset = snapshot.dataset();
         timetable = snapshot.timetable();
+        this.routers = routers;
     }
 
     /**
@@ -45,7 +54,9 @@ public final class MeetingPlanner {
         if (!timetable.covers(travelDate)) {
             return new MeetingResult(dataset, Outcome.DATE_NOT_COVERED, List.of(), Optional.empty(), false);
         }
-        GraphRouter router = new GraphRouter(timetable, travelDate, bufferSeconds);
+        // Suggestions may move a deadline, so the trains for the latest one are needed as well.
+        int latest = participants.stream().mapToInt(Participant::homeBy).max().orElseThrow() + SuggestionFinder.LARGEST_CHANGE;
+        Router router = routers.routerFor(travelDate, bufferSeconds, latest);
         GroupSearch group = new GroupSearch(router, timetable.stations(), participants);
         List<Overlap> ranked = group.rankedStations();
         boolean complete = participants.stream()
@@ -81,7 +92,7 @@ public final class MeetingPlanner {
         return closest.isPresent() ? Outcome.NO_SHARED_TIME : Outcome.UNREACHABLE;
     }
 
-    private static Meeting meeting(GraphRouter router, GroupSearch group, Overlap overlap) {
+    private static Meeting meeting(Router router, GroupSearch group, Overlap overlap) {
         String stationId = overlap.station().id();
         List<Itinerary> itineraries = group.people().stream()
                 .map(person -> itinerary(router, person, stationId))
@@ -89,7 +100,7 @@ public final class MeetingPlanner {
         return new Meeting(overlap.station(), overlap.start(), overlap.end(), itineraries);
     }
 
-    private static Itinerary itinerary(GraphRouter router, PersonSearch person, String stationId) {
+    private static Itinerary itinerary(Router router, PersonSearch person, String stationId) {
         Participant participant = person.participant();
         Journey homeward = person.homeward().journey(stationId);
         List<MissedConnection> missed = new ArrayList<>();

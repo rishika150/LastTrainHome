@@ -6,6 +6,7 @@ import com.lasttrainhome.transit.TransferRules;
 import com.lasttrainhome.transit.TransferRules.Walk;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * A time-expanded graph of the trains available on one travel date.
@@ -57,6 +59,10 @@ final class EventGraph {
     /** The platforms at each station that trains leave from. */
     private final Map<String, Set<String>> platformsByStation;
     private final int[] times;
+    /** Every station that trains serve, sorted by ID. Searches use the position in this list. */
+    private final List<String> stations;
+    /** For each vertex, the station where passengers can board or get off, or NONE where they may not. */
+    private final int[] stationOf;
     private final TransferRules transfers;
     private final int bufferSeconds;
     private final Edges outgoing;
@@ -75,6 +81,9 @@ final class EventGraph {
                 .sorted(Comparator.comparing(inTravelOrder::get, BY_PLATFORM_THEN_DEPARTURE))
                 .mapToInt(Integer::intValue)
                 .toArray();
+        if (2 * sorted.length > EventQueue.MOST_VERTICES) {
+            throw new IllegalArgumentException("The timetable has too many trains for one graph");
+        }
         hops = IntStream.of(sorted).mapToObj(inTravelOrder::get).toList();
         nextHop = nextHops(sorted);
 
@@ -90,6 +99,16 @@ final class EventGraph {
             platformsByStation.computeIfAbsent(from.stationId(), id -> new TreeSet<>()).add(from.platformId());
         }
 
+        stations = hops.stream().flatMap(hop -> Stream.of(hop.from(), hop.to())).map(StopTime::stationId)
+                .distinct().sorted().toList();
+        stationOf = new int[times.length];
+        for (int hop = 0; hop < hops.size(); hop++) {
+            StopTime from = hops.get(hop).from();
+            StopTime to = hops.get(hop).to();
+            stationOf[waitVertex(hop)] = from.canBoard() ? station(from.stationId()) : NONE;
+            stationOf[arriveVertex(hop)] = to.canAlight() ? station(to.stationId()) : NONE;
+        }
+
         EdgeList edges = connect();
         outgoing = edges.groupBy(edges.from, edges.to, times.length);
         incoming = edges.groupBy(edges.to, edges.from, times.length);
@@ -102,6 +121,8 @@ final class EventGraph {
         waitsByPlatform = other.waitsByPlatform;
         platformsByStation = other.platformsByStation;
         times = other.times;
+        stations = other.stations;
+        stationOf = other.stationOf;
         transfers = other.transfers;
         this.bufferSeconds = bufferSeconds;
         EdgeList edges = connect();
@@ -206,22 +227,25 @@ final class EventGraph {
 
     /** Every arrival between two times, both included, where passengers can get off at a station. */
     int[] arrivals(String stationId, int from, int until) {
-        return IntStream.range(0, hops.size())
-                .filter(hop -> hops.get(hop).to().stationId().equals(stationId))
-                .map(this::arriveVertex)
-                .filter(this::canAlight)
+        int station = station(stationId);
+        return IntStream.range(hops.size(), times.length)
+                .filter(vertex -> station != NONE && stationOf[vertex] == station)
                 .filter(vertex -> times[vertex] >= from && times[vertex] <= until)
                 .toArray();
     }
 
-    /** Whether this is an arrival where passengers can get off. */
-    boolean canAlight(int vertex) {
-        return isArrival(vertex) && hop(vertex).to().canAlight();
+    /** The position of a station among those that trains serve, or NONE. */
+    int station(String stationId) {
+        return Math.max(NONE, Collections.binarySearch(stations, stationId));
     }
 
-    /** Whether this is a departure that passengers can board. */
-    boolean canBoard(int vertex) {
-        return !isArrival(vertex) && hop(vertex).from().canBoard();
+    int stationCount() {
+        return stations.size();
+    }
+
+    /** The station where a passenger can use this event, by boarding or getting off, or NONE. */
+    int stationOf(int vertex) {
+        return stationOf[vertex];
     }
 
     boolean isArrival(int vertex) {
@@ -256,6 +280,15 @@ final class EventGraph {
 
     Edges incoming() {
         return incoming;
+    }
+
+    /**
+     * About how much memory the graph takes. The arrays take 18 bytes for each vertex and 10 for each
+     * edge. The rest is for trains and their stops, and comes from measuring graphs of several sizes. The
+     * estimate is close for large graphs, and up to a third too high for small ones.
+     */
+    long estimatedBytes() {
+        return 48L * times.length + 11L * outgoing.neighbour().length;
     }
 
     private Hop hop(int vertex) {

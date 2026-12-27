@@ -1,9 +1,9 @@
 package com.lasttrainhome.groups;
 
 import com.lasttrainhome.groups.GroupProblem.Reason;
-import com.lasttrainhome.planning.MeetingPlanner;
 import com.lasttrainhome.planning.MeetingResult;
 import com.lasttrainhome.planning.Participant;
+import com.lasttrainhome.timetable.ActiveTimetable;
 import com.lasttrainhome.timetable.Timetables;
 import com.lasttrainhome.transit.TimetableSnapshot;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -52,7 +52,7 @@ public class PlanningService {
         }
         Plan plan;
         try {
-            plan = calculate(group, timetables.current());
+            plan = calculate(group, timetables.active());
         } finally {
             plans.release();
         }
@@ -60,7 +60,8 @@ public class PlanningService {
         return plan;
     }
 
-    private Plan calculate(GroupView group, TimetableSnapshot snapshot) {
+    private Plan calculate(GroupView group, ActiveTimetable active) {
+        TimetableSnapshot snapshot = active.snapshot();
         for (GroupView.Member member : group.members()) {
             // A station can disappear when the timetable is replaced after someone has joined.
             if (!snapshot.timetable().hasStation(member.details().originStationId())
@@ -73,7 +74,7 @@ public class PlanningService {
                 .map(member -> member.details().toParticipant(member.id().toString())).toList();
         GroupSettings settings = group.settings();
         long start = System.nanoTime();
-        MeetingResult result = new MeetingPlanner(snapshot).findMeetings(
+        MeetingResult result = active.planner().findMeetings(
                 settings.travelDate(), people, settings.minimumMinutes() * 60, settings.bufferMinutes() * 60);
         Duration taken = Duration.ofNanos(System.nanoTime() - start);
 

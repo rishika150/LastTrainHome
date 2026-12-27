@@ -13,13 +13,15 @@ import java.util.function.Supplier;
  *
  * <p>A request calls {@link #current()} once and keeps that snapshot until it has finished. A
  * replacement does not disturb it, and the old snapshot can be garbage collected afterwards.
+ *
+ * @param <T> the timetable, together with anything that has to be replaced at the same moment
  */
-public final class TimetableStore {
+public final class TimetableStore<T> {
 
-    private final AtomicReference<TimetableSnapshot> current = new AtomicReference<>();
+    private final AtomicReference<T> current = new AtomicReference<>();
     private final AtomicBoolean refreshing = new AtomicBoolean();
 
-    public Optional<TimetableSnapshot> current() {
+    public Optional<T> current() {
         return Optional.ofNullable(current.get());
     }
 
@@ -32,12 +34,12 @@ public final class TimetableStore {
      *
      * @throws IllegalStateException if a refresh is already running
      */
-    public TimetableSnapshot refresh(Supplier<TimetableSnapshot> importer) {
+    public T refresh(Supplier<T> importer) {
         if (!refreshing.compareAndSet(false, true)) {
             throw new IllegalStateException("A timetable refresh is already running");
         }
         try {
-            TimetableSnapshot next = Objects.requireNonNull(importer.get());
+            T next = Objects.requireNonNull(importer.get());
             current.set(next);
             return next;
         } finally {

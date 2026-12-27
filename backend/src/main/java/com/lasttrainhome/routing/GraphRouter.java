@@ -19,69 +19,77 @@ import java.util.stream.Collectors;
  * Neither applies to the first boarding or to staying on a train. Walks between a station's
  * entrance and its platforms are taken as zero, because no timing for them is available.
  */
-public final class GraphRouter {
+public final class GraphRouter implements Router {
 
     public static final int MAX_CHANGES = 3;
     private static final int MAX_BUFFER_SECONDS = 10 * 60;
 
     private final Set<String> stationIds;
     private final EventGraph graph;
+    private final int latest;
 
     public GraphRouter(Timetable timetable, LocalDate travelDate, int bufferSeconds) {
-        requireValidBuffer(bufferSeconds);
-        stationIds = timetable.stations().stream().map(Station::id).collect(Collectors.toUnmodifiableSet());
-        graph = new EventGraph(timetable.runsFor(travelDate), timetable.transfers(), bufferSeconds);
+        this(timetable, travelDate, bufferSeconds, 2 * Timetable.SECONDS_PER_DAY);
     }
 
-    private GraphRouter(Set<String> stationIds, EventGraph graph) {
+    /**
+     * Leaves out trains that start too late to be used, which for an evening is much of the next day's
+     * timetable. Time windows must then end by the latest time given.
+     */
+    public GraphRouter(Timetable timetable, LocalDate travelDate, int bufferSeconds, int latest) {
+        requireValidBuffer(bufferSeconds);
+        this.latest = latest;
+        stationIds = timetable.stations().stream().map(Station::id).collect(Collectors.toUnmodifiableSet());
+        graph = new EventGraph(timetable.runsFor(travelDate, latest), timetable.transfers(), bufferSeconds);
+    }
+
+    private GraphRouter(Set<String> stationIds, EventGraph graph, int latest) {
         this.stationIds = stationIds;
         this.graph = graph;
+        this.latest = latest;
     }
 
     /** A router for the same trains with another buffer, without sorting them again. */
     public GraphRouter withBuffer(int bufferSeconds) {
         requireValidBuffer(bufferSeconds);
-        return new GraphRouter(stationIds, graph.withBuffer(bufferSeconds));
+        return new GraphRouter(stationIds, graph.withBuffer(bufferSeconds), latest);
     }
 
-    /** Finds the earliest arrival at each station, then the fewest changes. */
+    @Override
     public JourneySearch earliestArrivals(String originId, int from, int until, int maxChanges) {
         requireValid(originId, from, until, maxChanges);
-        Dijkstra.Result result = Dijkstra.search(graph.outgoing(), graph.times(), new Query(
-                graph.firstWaits(originId, from), from, until - from, maxChanges + 1, false, Dijkstra.NONE));
+        Dijkstra.Result result = Dijkstra.search(graph, new Query(
+                graph.firstWaits(originId, from), graph.station(originId), from, until - from, maxChanges + 1, true,
+                Dijkstra.NONE, Dijkstra.NONE));
         return new JourneySearch(graph, true, originId, from, result);
     }
 
-    /**
-     * Finds the latest departure from each station that reaches home in time, then the fewest
-     * changes, then the earliest arrival home.
-     */
+    @Override
     public JourneySearch latestDepartures(String homeId, int from, int until, int maxChanges) {
         requireValid(homeId, from, until, maxChanges);
-        Dijkstra.Result result = Dijkstra.search(graph.incoming(), graph.times(), new Query(
-                graph.arrivals(homeId, from, until), until, until - from, maxChanges + 1, true, Dijkstra.NONE));
+        Dijkstra.Result result = Dijkstra.search(graph, new Query(
+                graph.arrivals(homeId, from, until), graph.station(homeId), until, until - from, maxChanges + 1, false,
+                Dijkstra.NONE, Dijkstra.NONE));
         return new JourneySearch(graph, false, homeId, until, result);
     }
 
-    /**
-     * Finds the earliest way to finish a journey after missing one of its connecting trains, or empty
-     * when the deadline cannot be met.
-     *
-     * <p>The rides before the change went as planned, and count towards the limit on changes. Someone
-     * who has missed a train is still there when it leaves, so nothing earlier can be caught either.
-     *
-     * @param change the position of the change where the next train is missed, from 0
-     */
+    @Override
     public Optional<Journey> afterMissing(Journey journey, int change, int until, int maxChanges) {
         StopTime arrival = journey.rides().get(change).alighting();
         Ride missed = journey.rides().get(change + 1);
         int[] sources = graph.connections(arrival, missed.boarding().departure());
         int boardingsLeft = maxChanges - change;
-        Dijkstra.Result result = Dijkstra.search(graph.outgoing(), graph.times(), new Query(sources,
-                arrival.arrival(), until - arrival.arrival(), boardingsLeft, false, graph.departure(missed)));
+        Dijkstra.Result result = Dijkstra.search(graph, new Query(sources, graph.station(arrival.stationId()),
+                arrival.arrival(), until - arrival.arrival(), boardingsLeft, true, graph.departure(missed),
+                graph.station(journey.destinationId())));
         JourneySearch search = new JourneySearch(graph, true, arrival.stationId(), arrival.arrival(), result);
         return search.reaches(journey.destinationId())
                 ? Optional.of(search.journey(journey.destinationId())) : Optional.empty();
+    }
+
+    /** About how much memory the graph takes, not counting what belongs to the timetable. */
+    public long estimatedBytes() {
+        return graph.estimatedBytes();
     }
 
     private void requireValid(String stationId, int from, int until, int maxChanges) {
@@ -90,6 +98,9 @@ public final class GraphRouter {
         }
         if (until < from) {
             throw new IllegalArgumentException("The window must not end before it starts");
+        }
+        if (until > latest) {
+            throw new IllegalArgumentException("The window ends after the last train in this graph may start");
         }
         if (maxChanges < 0 || maxChanges > MAX_CHANGES) {
             throw new IllegalArgumentException("Changes must be between 0 and " + MAX_CHANGES);

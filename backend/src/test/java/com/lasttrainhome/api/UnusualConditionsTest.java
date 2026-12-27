@@ -114,7 +114,7 @@ class UnusualConditionsTest extends ApiTest {
                 assertTrue(finish.await(20, TimeUnit.SECONDS));
             }
             return call.callRealMethod();
-        }).when(timetables).current();
+        }).when(timetables).active();
         try (ExecutorService threads = Executors.newSingleThreadExecutor()) {
             Future<Reply> running = threads.submit(() -> send(browser(), path + "/recommendations", null, host));
             assertTrue(planning.await(20, TimeUnit.SECONDS));

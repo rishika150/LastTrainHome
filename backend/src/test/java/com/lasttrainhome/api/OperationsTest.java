@@ -51,6 +51,7 @@ class OperationsTest extends ApiTest {
         Browser asha = join(group, personA());
         join(group, personB());
         asha.post(group.path() + "/recommendations", null);
+        asha.post(group.path() + "/recommendations", null);
         asha.change("PUT", memberPath(group, asha), personA(), 1);
 
         Browser operator = new Browser(managementPort);
@@ -58,6 +59,10 @@ class OperationsTest extends ApiTest {
                 .at("/measurements/0/value").asDouble() >= 1);
         assertTrue(operator.get("/actuator/metrics/requests.refused?tag=code:STALE_REVISION").body()
                 .at("/measurements/0/value").asDouble() >= 1);
+        for (String cache : List.of("graph", "search")) {
+            assertTrue(operator.get("/actuator/metrics/router.cache.requests?tag=result:hit&tag=cache:" + cache).body()
+                    .at("/measurements/0/value").asDouble() >= 1);
+        }
         assertEquals(1, operator.get("/actuator/metrics/timetable.available").body().at("/measurements/0/value").asInt());
         String requests = operator.get("/actuator/metrics/http.server.requests").response().body();
         assertTrue(requests.contains("/api/groups/{groupId}"));

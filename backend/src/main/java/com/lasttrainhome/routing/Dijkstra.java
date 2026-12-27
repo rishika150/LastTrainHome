@@ -2,8 +2,6 @@ package com.lasttrainhome.routing;
 
 import com.lasttrainhome.routing.EventGraph.Edges;
 import java.util.Arrays;
-import java.util.Comparator;
-import java.util.PriorityQueue;
 
 /**
  * Dijkstra's algorithm over events with fixed clock times.
@@ -14,18 +12,17 @@ import java.util.PriorityQueue;
  * Searching backwards from home, remaining ties go to the path that reaches home earliest.
  *
  * <p>Following incoming edges instead of outgoing ones searches backwards in time.
+ *
+ * <p>Events are settled in the order of the queue, so the first one that a passenger can use at a
+ * station is the best for that station. The search ends as soon as every wanted station has one.
  */
 final class Dijkstra {
 
     static final int NONE = -1;
 
     private static final int UNREACHED = Integer.MAX_VALUE;
-
-    private static final Comparator<Entry> BEST_FIRST =
-            Comparator.comparingInt(Entry::elapsed)
-                    .thenComparingInt(Entry::boardings)
-                    .thenComparing(Comparator.comparingInt(Entry::margin).reversed())
-                    .thenComparingInt(Entry::vertex);
+    private static final int LONGEST_TIME = (1 << EventQueue.TIME_BITS) - 1;
+    private static final int ONE_BOARDING = LONGEST_TIME + 1;
 
     private Dijkstra() {
     }
@@ -34,69 +31,90 @@ final class Dijkstra {
      * Searches from the sources, which may lie at different distances from the start time.
      * Events beyond the elapsed or boarding limit are not reached.
      */
-    static Result search(Edges edges, int[] times, Query query) {
-        int[] fewestBoardings = new int[times.length];
-        Arrays.fill(fewestBoardings, UNREACHED);
-        int[] bestMargin = new int[times.length];
+    static Result search(EventGraph graph, Query query) {
+        Edges edges = query.forwards() ? graph.outgoing() : graph.incoming();
+        int[] times = graph.times();
+        int[] eventOfStation = new int[graph.stationCount()];
+        Arrays.fill(eventOfStation, NONE);
+        int wanted = query.target() == NONE ? graph.stationCount() - (query.start() == NONE ? 0 : 1) : 1;
+        int[] bestRank = new int[times.length];
+        Arrays.fill(bestRank, UNREACHED);
+        // Only read for events that were reached, so the other values do not matter.
         int[] previous = new int[times.length];
-        Arrays.fill(previous, NONE);
-        int[] order = new int[times.length];
-        int settled = 0;
 
-        PriorityQueue<Entry> queue = new PriorityQueue<>(BEST_FIRST);
+        EventQueue queue = new EventQueue();
         for (int source : query.sources()) {
             int elapsed = Math.abs(times[source] - query.startTime());
             if (elapsed <= query.maxElapsed()) {
-                fewestBoardings[source] = 0;
-                bestMargin[source] = query.preferFarSources() ? elapsed : 0;
-                queue.add(new Entry(elapsed, 0, bestMargin[source], source));
+                bestRank[source] = rank(0, query.forwards() ? 0 : elapsed);
+                previous[source] = NONE;
+                queue.add(EventQueue.entry(elapsed, bestRank[source], source));
             }
         }
 
-        while (!queue.isEmpty()) {
-            Entry entry = queue.remove();
-            int vertex = entry.vertex();
-            if (entry.boardings() != fewestBoardings[vertex] || entry.margin() != bestMargin[vertex]) {
+        while (wanted > 0 && !queue.isEmpty()) {
+            long entry = queue.remove();
+            int vertex = EventQueue.vertex(entry);
+            int rank = EventQueue.rank(entry);
+            if (rank != bestRank[vertex]) {
                 continue; // A better path was found after this one was queued.
             }
-            order[settled++] = vertex;
+            int station = graph.isArrival(vertex) == query.forwards() ? graph.stationOf(vertex) : NONE;
+            if (station != NONE && station != query.start() && eventOfStation[station] == NONE) {
+                eventOfStation[station] = vertex;
+                if (query.target() == NONE || query.target() == station) {
+                    wanted--;
+                }
+            }
 
+            int elapsedHere = EventQueue.elapsed(entry);
             for (int edge = edges.start()[vertex]; edge < edges.start()[vertex + 1]; edge++) {
-                if (vertex == query.missedDeparture() && edges.boards()[edge]) {
+                boolean boards = edges.boards()[edge];
+                if (boards && (boardings(rank) == query.maxBoardings() || vertex == query.missedDeparture())) {
                     continue;
                 }
                 int neighbour = edges.neighbour()[edge];
-                int elapsed = entry.elapsed() + Math.abs(times[neighbour] - times[vertex]);
-                int boardings = entry.boardings() + (edges.boards()[edge] ? 1 : 0);
-                boolean better = boardings < fewestBoardings[neighbour]
-                        || boardings == fewestBoardings[neighbour] && entry.margin() > bestMargin[neighbour];
-                if (elapsed <= query.maxElapsed() && boardings <= query.maxBoardings() && better) {
-                    fewestBoardings[neighbour] = boardings;
-                    bestMargin[neighbour] = entry.margin();
+                int elapsed = elapsedHere + Math.abs(times[neighbour] - times[vertex]);
+                int newRank = boards ? rank + ONE_BOARDING : rank;
+                if (elapsed <= query.maxElapsed() && newRank < bestRank[neighbour]) {
+                    bestRank[neighbour] = newRank;
                     previous[neighbour] = vertex;
-                    queue.add(new Entry(elapsed, boardings, entry.margin(), neighbour));
+                    queue.add(EventQueue.entry(elapsed, newRank, neighbour));
                 }
             }
         }
-        return new Result(Arrays.copyOf(order, settled), previous, fewestBoardings);
+        return new Result(eventOfStation, previous, bestRank);
+    }
+
+    /** Combines what decides between paths to one event. Fewer boardings win, and then more time to spare. */
+    private static int rank(int boardings, int timeToSpare) {
+        return boardings * ONE_BOARDING + LONGEST_TIME - timeToSpare;
+    }
+
+    private static int boardings(int rank) {
+        return rank / ONE_BOARDING;
     }
 
     /**
-     * @param preferFarSources whether paths that are otherwise equal should use the source farthest
-     *     from the start time. Backwards, that is the arrival home with the most time to spare.
+     * @param start the station where the search begins, which needs no journey, or NONE without trains
+     * @param forwards whether to follow time. Backwards, paths that are otherwise equal use the source
+     *     farthest from the start time, which is the arrival home with the most time to spare
      * @param missedDeparture a departure that cannot be boarded, or NONE
+     * @param target the only station that matters, or NONE to find all of them
      */
-    record Query(int[] sources, int startTime, int maxElapsed, int maxBoardings, boolean preferFarSources,
-            int missedDeparture) {
+    record Query(int[] sources, int start, int startTime, int maxElapsed, int maxBoardings,
+            boolean forwards, int missedDeparture, int target) {
     }
 
     /**
-     * The events reached, nearest first. For every event it also gives the one before it on its best
-     * path, or NONE, and the number of trains boarded.
+     * The best event for every station, or NONE, and for each event on the way there the one before it,
+     * or NONE.
      */
-    record Result(int[] settled, int[] previous, int[] boardings) {
-    }
+    record Result(int[] eventOfStation, int[] previous, int[] ranks) {
 
-    private record Entry(int elapsed, int boardings, int margin, int vertex) {
+        /** The number of trains boarded on the way to an event that was reached. */
+        int boardings(int event) {
+            return Dijkstra.boardings(ranks[event]);
+        }
     }
 }

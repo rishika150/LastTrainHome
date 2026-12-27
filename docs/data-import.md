@@ -69,4 +69,4 @@ A short version name identifies the data and its settings together. Importing th
 - Only one refresh runs at a time. Another is refused at once, so an older import cannot replace a newer one.
 - Snapshots never change, so requests share them without locks. An old one can be garbage collected when the last request using it ends. Results do not hold on to it.
 
-A cache would need the version, travel date and buffer in its key. Nothing is cached at present, and each request builds its own graph.
+The application publishes the timetable together with its planner and the cache of graphs, as one object. A new timetable therefore always starts with an empty cache. [backend.md](backend.md) describes it.

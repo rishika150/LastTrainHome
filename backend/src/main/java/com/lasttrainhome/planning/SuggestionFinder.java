@@ -17,7 +17,7 @@ import java.util.Optional;
 final class SuggestionFinder {
 
     private static final int STEP = 5 * 60;
-    private static final int LARGEST_CHANGE = 30 * 60;
+    static final int LARGEST_CHANGE = 30 * 60;
     private static final int MOST_SUGGESTIONS = 2;
 
     private final Timetable timetable;

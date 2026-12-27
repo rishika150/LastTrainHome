@@ -4,9 +4,7 @@ import com.lasttrainhome.transit.StopTime;
 import com.lasttrainhome.transit.TrainRun;
 import com.lasttrainhome.transit.TransferRules.Walk;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.IntStream;
 
 /**
@@ -20,40 +18,51 @@ public final class JourneySearch {
     private final boolean forwards;
     private final String startId;
     private final int startTime;
-    /** The event where each reachable station's journey ends or, searching backwards, begins. */
-    private final Map<String, Event> eventByStation = new HashMap<>();
-    /** The neighbouring event on the best path, one step closer to the start of the search. */
-    private final int[] previous;
+    /**
+     * For each station, the events of its best journey, beginning at that station, or null. Only these
+     * are kept, because the search's own arrays are as large as the graph.
+     */
+    private final int[][] paths;
+    private final int[] boardings;
 
     JourneySearch(EventGraph graph, boolean forwards, String startId, int startTime, Dijkstra.Result result) {
         this.graph = graph;
         this.forwards = forwards;
         this.startId = startId;
         this.startTime = startTime;
-        previous = result.previous();
-        // Events are settled nearest first, so a station's first arrival is its earliest and,
-        // searching backwards, its first departure is its latest.
-        for (int vertex : result.settled()) {
-            if (forwards ? graph.canAlight(vertex) : graph.canBoard(vertex)) {
-                eventByStation.computeIfAbsent(
-                        graph.stop(vertex).stationId(), id -> new Event(vertex, result.boardings()[vertex]));
+        paths = new int[graph.stationCount()][];
+        boardings = new int[graph.stationCount()];
+        for (int station = 0; station < paths.length; station++) {
+            int event = result.eventOfStation()[station];
+            if (event != Dijkstra.NONE) {
+                paths[station] = IntStream.iterate(event, v -> v != Dijkstra.NONE, v -> result.previous()[v]).toArray();
+                boardings[station] = result.boardings(event);
             }
         }
-        eventByStation.remove(startId);
     }
 
     public boolean reaches(String stationId) {
-        return stationId.equals(startId) || eventByStation.containsKey(stationId);
+        return stationId.equals(startId) || find(stationId) != Dijkstra.NONE;
     }
 
     /** The earliest arrival at a reachable station or, searching backwards, the latest departure from it. */
     public int time(String stationId) {
-        return stationId.equals(startId) ? startTime : graph.times()[event(stationId).vertex()];
+        return stationId.equals(startId) ? startTime : graph.times()[paths[station(stationId)][0]];
     }
 
     /** How often the journey to or from a reachable station changes trains. */
     public int changes(String stationId) {
-        return stationId.equals(startId) ? 0 : event(stationId).boardings() - 1;
+        return stationId.equals(startId) ? 0 : boardings[station(stationId)] - 1;
+    }
+
+    /** About how much memory the result takes, not counting the graph. */
+    public long estimatedBytes() {
+        long bytes = 64;
+        for (int[] path : paths) {
+            // A reference, a number of boardings, and an array with its header.
+            bytes += 8 + (path == null ? 0 : 16 + 4L * path.length);
+        }
+        return bytes;
     }
 
     /** The whole journey to a reachable station or, searching backwards, from it to home. */
@@ -61,7 +70,7 @@ public final class JourneySearch {
         if (stationId.equals(startId)) {
             return Journey.stayingPut(startId, startTime);
         }
-        List<Ride> rides = rides(path(event(stationId).vertex()));
+        List<Ride> rides = rides(inOrderOfTravel(paths[station(stationId)]));
         List<Change> changes = new ArrayList<>();
         for (int i = 1; i < rides.size(); i++) {
             changes.add(change(rides.get(i - 1).alighting(), rides.get(i).boarding()));
@@ -70,18 +79,22 @@ public final class JourneySearch {
                 rides.getFirst().boarding().departure(), rides.getLast().alighting().arrival(), rides, changes);
     }
 
-    private Event event(String stationId) {
-        Event event = eventByStation.get(stationId);
-        if (event == null) {
-            throw new IllegalArgumentException("No journey was found for station " + stationId);
-        }
-        return event;
+    /** The position of a reachable station in the graph's list, or NONE. */
+    private int find(String stationId) {
+        int station = graph.station(stationId);
+        return station == Dijkstra.NONE || paths[station] == null ? Dijkstra.NONE : station;
     }
 
-    /** The events of a journey in the order they happen. */
-    private int[] path(int vertex) {
-        int[] path = IntStream.iterate(vertex, v -> v != Dijkstra.NONE, v -> previous[v]).toArray();
-        // Links lead towards the start of the search, so only a backward search is already in order.
+    private int station(String stationId) {
+        int station = find(stationId);
+        if (station == Dijkstra.NONE) {
+            throw new IllegalArgumentException("No journey was found for station " + stationId);
+        }
+        return station;
+    }
+
+    /** Paths lead towards the start of the search, so only those of a backward search are in order. */
+    private int[] inOrderOfTravel(int[] path) {
         return forwards ? IntStream.range(0, path.length).map(i -> path[path.length - 1 - i]).toArray() : path;
     }
 
@@ -109,8 +122,5 @@ public final class JourneySearch {
         Walk walk = graph.transfers().walk(arrival.platformId(), departure.platformId()).orElseThrow();
         int waiting = departure.departure() - arrival.arrival() - walk.seconds();
         return new Change(arrival.stationId(), walk.seconds(), waiting, walk.assumed());
-    }
-
-    private record Event(int vertex, int boardings) {
     }
 }

@@ -65,6 +65,11 @@ groups:
   cleanup-interval: 15m
   simultaneous-plans: 4
 
+router-cache:
+  max-size: 256MB
+  searches-per-graph: 8MB
+  idle: 10m
+
 web:
   frontend-url: ${FRONTEND_URL}
   secure-cookies: true

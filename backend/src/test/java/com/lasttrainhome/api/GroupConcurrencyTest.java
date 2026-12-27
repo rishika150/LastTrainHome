@@ -6,7 +6,6 @@ import static org.mockito.Mockito.doAnswer;
 
 import com.lasttrainhome.api.Browser.Reply;
 import com.lasttrainhome.groups.GroupService;
-import com.lasttrainhome.transit.TimetableSnapshot;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -253,13 +252,13 @@ class GroupConcurrencyTest extends ApiTest {
         Pause pause = new Pause(new CountDownLatch(1), new CountDownLatch(1));
         AtomicBoolean waiting = new AtomicBoolean(true);
         doAnswer(call -> {
-            TimetableSnapshot snapshot = (TimetableSnapshot) call.callRealMethod();
+            Object timetable = call.callRealMethod();
             if (waiting.compareAndSet(true, false)) {
                 pause.reached().countDown();
                 assertTrue(pause.ended().await(20, TimeUnit.SECONDS));
             }
-            return snapshot;
-        }).when(timetables).current();
+            return timetable;
+        }).when(timetables).active();
         return pause;
     }
 

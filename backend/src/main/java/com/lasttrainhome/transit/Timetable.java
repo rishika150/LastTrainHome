@@ -58,12 +58,17 @@ public record Timetable(List<Station> stations, List<Service> services, List<Tri
      * next day. Each service date decides for itself whether its trains run.
      */
     public List<TrainRun> runsFor(LocalDate travelDate) {
+        return runsFor(travelDate, 2 * SECONDS_PER_DAY);
+    }
+
+    /** The same, without trains that start only at or after a time, which counts from midnight too. */
+    public List<TrainRun> runsFor(LocalDate travelDate, int until) {
         List<TrainRun> runs = new ArrayList<>();
         for (int day = -latestArrival() / SECONDS_PER_DAY; day <= 1; day++) {
             LocalDate serviceDate = travelDate.plusDays(day);
             for (Trip trip : tripsOn(serviceDate)) {
                 List<StopTime> usable = shiftedStops(trip, day * SECONDS_PER_DAY);
-                if (usable.size() > 1) {
+                if (usable.size() > 1 && usable.getFirst().departure() < until) {
                     runs.add(new TrainRun(trip.id(), serviceDate, usable));
                 }
             }
@@ -106,6 +111,9 @@ public record Timetable(List<Station> stations, List<Service> services, List<Tri
 
     /** Moves a trip onto the travel date's timeline, leaving out stops it left before that date began. */
     private static List<StopTime> shiftedStops(Trip trip, int shift) {
+        if (shift == 0) {
+            return trip.stopTimes();
+        }
         return trip.stopTimes().stream()
                 .filter(stop -> stop.departure() + shift >= 0)
                 .map(stop -> stop.shiftedBy(shift))

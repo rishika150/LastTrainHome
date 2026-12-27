@@ -86,10 +86,27 @@ Every change locks the group's row and then checks access, expiry, closing and t
 Planning does not hold a lock, a transaction or a database connection:
 
 1. Read the group and its revision in a short transaction.
-2. Take the current timetable and calculate.
+2. Take the current timetable and calculate, using graphs and searches from the cache.
 3. Check access and the revision again. If the group changed, the answer is 409 and not an outdated plan.
 
 The result names the revision and the timetable version it was calculated from.
+
+## Cache
+
+Building a graph takes far longer than using it, and people who change one thing ask again soon. So the application keeps graphs, and the searches made on each of them.
+
+| Kept | Found by |
+|---|---|
+| Graph | Travel date, buffer, and whether it includes the whole next day |
+| Search on that graph | Direction, station, start and end of the time window, and limit on changes |
+
+- **A new timetable** gets a new cache, and both become current in the same step. So nothing from an old timetable can be used with a new one. The old cache is garbage collected with its timetable, after the last request that uses it.
+- **Privacy:** the cache holds stations, times and trains, but no names, members or groups. Plans are not kept.
+- **Memory:** `router-cache.max-size` limits all graphs and searches together. A graph takes the space for its searches from the start, so that searches added later cannot go beyond the limit. Sizes are estimates. For large graphs they were close to measured ones, and for small graphs up to a third too high.
+- **The same request at the same time:** one request does the work, and the others wait for its result.
+- Whatever has not been used for ten minutes is removed.
+
+[benchmarks.md](benchmarks.md) has the measurements behind this.
 
 ## Expiry
 
@@ -104,10 +121,11 @@ A group ends 48 hours after it was created, and every request checks that. A job
 | `TIMETABLE_FILE`, `TIMETABLE_MODE`, `TIMETABLE_LABEL`, `TIMETABLE_SOURCE` | The timetable and its identity |
 | `TIMETABLE_PERMISSION` | Required for `SCHEDULED` data |
 | `TIMETABLE_ASSUMED_WALKING_SECONDS` | Allowed only for `SIMULATION` |
+| `ROUTERCACHE_MAXSIZE` | Memory for the cache, 256 MB by default. It should be at most a quarter of the heap |
 | `WEB_ALLOWED_ORIGINS` | Only if the frontend has another origin |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | Set to `native` behind a trusted proxy, or every visitor shares one rate limit |
 
 - `/livez` and `/readyz` are public and say only `UP` or `DOWN`. The application starts without a timetable, but is not ready until one is imported.
-- Health details, metrics and the timetable refresh are on port 8091, which listens only on the machine itself. `curl -X POST localhost:8091/actuator/timetable` imports the configured file again.
+- Health details, metrics and the timetable refresh are on port 8091, which listens only on the machine itself. `router.cache.requests`, `router.cache.evictions` and `router.cache.size` show whether the cache is large enough. `curl -X POST localhost:8091/actuator/timetable` imports the configured file again.
 - Logs are JSON with a request ID. They contain address patterns, times, outcomes and dataset versions, but no names, credentials or group IDs.
 - Creating is limited to 10 requests a minute for one address, using invitations to 30, and planning to 20 for one person. Four plans can run at once. The counts are kept in memory, so each copy of the application has its own.

@@ -85,9 +85,23 @@ Going out, the router prefers the earliest arrival and then the fewest changes. 
 
 The third rule matters. Searching backwards reaches the trains nearest the deadline first, so without it a journey could wait two hours for the last train when an earlier one was available. The arrival home depends only on the rest of the journey after an event, so keeping the earliest one for each event is as safe as keeping the fewest boardings.
 
+## Ending a search early
+
+Events leave the queue in the order of their time, so the first event that a passenger can use at a station is also the best one for that station. A search ends when every station has one, instead of when the time window ends. A search after a missed connection wants only the way home, and ends there. If a station cannot be reached, for example because of the limit on changes, the search still has to look at the whole window.
+
+The queue is a binary heap of numbers. An entry's elapsed time, boardings, time to spare and event are packed into one `long`, most important first, so one comparison of numbers decides the order:
+
+```text
+elapsed time (17 bits) | boardings (3) | reversed time to spare (17) | event (26)
+```
+
+## Trains that nobody can use
+
+Much of a graph would be the trains of the next day, and an evening never needs them. The planner says how late anyone may travel, including the half hour that a suggestion can add, and trains that start later are left out. This cannot change a result, because no search goes beyond its deadline.
+
 ## Building journeys
 
-Each search keeps one link per event, to the neighbouring event on its best path. Following the links from a station gives the whole journey. A board edge starts a ride, stay edges extend it, and the gap between two rides is a change.
+During a search, every event has a link to the neighbouring event on its best path. Afterwards only the paths of the stations are kept, which is a few kilobytes instead of an array as large as the graph. A station's path is its whole journey. A board edge starts a ride, stay edges extend it, and the gap between two rides is a change.
 
 In a change, walking is the minimum time between the platforms and waiting is the rest, including the group's buffer. A journey's duration is its time on trains plus walking plus waiting.
 

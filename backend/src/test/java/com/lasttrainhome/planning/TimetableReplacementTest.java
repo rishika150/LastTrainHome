@@ -47,7 +47,7 @@ class TimetableReplacementTest {
 
     private final TimetableSnapshot first = version("V1", 60);
     private final TimetableSnapshot second = version("V2", 90);
-    private final TimetableStore store = new TimetableStore();
+    private final TimetableStore<TimetableSnapshot> store = new TimetableStore<>();
     private final ExecutorService threads = Executors.newCachedThreadPool();
 
     @BeforeEach

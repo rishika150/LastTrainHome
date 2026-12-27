@@ -1,7 +1,7 @@
 package com.lasttrainhome.planning;
 
-import com.lasttrainhome.routing.GraphRouter;
 import com.lasttrainhome.routing.JourneySearch;
+import com.lasttrainhome.routing.Router;
 import com.lasttrainhome.transit.Station;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,15 +19,15 @@ final class GroupSearch {
                     .thenComparingInt(Overlap::totalChanges)
                     .thenComparing(overlap -> overlap.station().id());
 
-    private final GraphRouter router;
+    private final Router router;
     private final List<Station> stations;
     private final List<PersonSearch> people;
 
-    GroupSearch(GraphRouter router, List<Station> stations, List<Participant> participants) {
+    GroupSearch(Router router, List<Station> stations, List<Participant> participants) {
         this(participants.stream().map(person -> search(router, person)).toList(), router, stations);
     }
 
-    private GroupSearch(List<PersonSearch> people, GraphRouter router, List<Station> stations) {
+    private GroupSearch(List<PersonSearch> people, Router router, List<Station> stations) {
         this.router = router;
         this.stations = stations;
         this.people = people;
@@ -79,7 +79,7 @@ final class GroupSearch {
         return Optional.of(new Overlap(station, start, end, longestReserved, changes));
     }
 
-    private static PersonSearch search(GraphRouter router, Participant person) {
+    private static PersonSearch search(Router router, Participant person) {
         return new PersonSearch(person,
                 router.earliestArrivals(person.originId(), person.availableFrom(), person.homeBy(), person.maxChanges()),
                 router.latestDepartures(person.homeId(), person.availableFrom(), person.homeBy(), person.maxChanges()));
