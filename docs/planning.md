@@ -10,10 +10,10 @@ For every station and person, the router gives the earliest arrival and the late
 4. The station ID, so that the same request always gives the same answer.
 
 ```text
-reserved time = (arrival − available from) + (home by − departure)
+reserved time = (arrival − available from) + (home station deadline − departure)
 ```
 
-Reserved time is the part of a person's window that the meeting cannot use. It includes waiting and time to spare at home, so it is longer than the time spent travelling. Fairness only separates meetings of equal length, and never shortens one.
+Reserved time is the part of a person's window that the meeting cannot use. It includes waiting and time to spare at the home station, so it is longer than the time spent travelling. Fairness only separates meetings of equal length, and never shortens one.
 
 At most three stations are returned. Ranking uses times and changes from the searches, and journeys are built only for the stations that are shown.
 

@@ -11,18 +11,18 @@ class EventQueueTest {
 
     @Test
     void keepsTheLargestValuesOfEveryPart() {
-        int rank = (1 << 20) - 1;
+        int rank = (1 << 21) - 1;
         int vertex = EventQueue.MOST_VERTICES - 1;
-        long entry = EventQueue.entry(86_400, rank, vertex);
+        long entry = EventQueue.entry(2 * 86_400, rank, vertex);
         assertTrue(entry > 0);
-        assertEquals(86_400, EventQueue.elapsed(entry));
+        assertEquals(2 * 86_400, EventQueue.elapsed(entry));
         assertEquals(rank, EventQueue.rank(entry));
         assertEquals(vertex, EventQueue.vertex(entry));
     }
 
     @Test
     void comparesTheTimeThenTheRankThenTheVertex() {
-        int rank = (1 << 20) - 1;
+        int rank = (1 << 21) - 1;
         int vertex = EventQueue.MOST_VERTICES - 1;
         assertTrue(EventQueue.entry(1, rank, vertex) < EventQueue.entry(2, 0, 0));
         assertTrue(EventQueue.entry(1, 1, vertex) < EventQueue.entry(1, 2, 0));

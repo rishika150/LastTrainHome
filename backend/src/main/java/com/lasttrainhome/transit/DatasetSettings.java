@@ -20,14 +20,16 @@ public record DatasetSettings(Mode mode, String label, String source, String per
         SCHEDULED
     }
 
+    private static final int LONGEST_WALK = 60 * 60;
+
     public DatasetSettings {
         reviewedWalkingSeconds = Map.copyOf(reviewedWalkingSeconds);
         if (label.isBlank() || source.isBlank()) {
             throw new IllegalArgumentException("A dataset needs a label and a source");
         }
-        if (reviewedWalkingSeconds.values().stream().anyMatch(seconds -> seconds < 0)
-                || assumedWalkingSeconds.orElse(0) < 0) {
-            throw new IllegalArgumentException("Walking times cannot be negative");
+        if (reviewedWalkingSeconds.values().stream().anyMatch(seconds -> seconds < 0 || seconds > LONGEST_WALK)
+                || assumedWalkingSeconds.orElse(0) < 0 || assumedWalkingSeconds.orElse(0) > LONGEST_WALK) {
+            throw new IllegalArgumentException("Walking times must be between 0 seconds and one hour");
         }
         if (mode == Mode.SCHEDULED && assumedWalkingSeconds.isPresent()) {
             throw new IllegalArgumentException("Scheduled data cannot use an assumed walking time");

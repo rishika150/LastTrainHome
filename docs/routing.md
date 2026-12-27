@@ -90,8 +90,14 @@ Events leave the queue in the order of their time, so the first event that a pas
 The queue is a binary heap of numbers. An entry's elapsed time, boardings, time to spare and event are packed into one `long`, most important first, so one comparison of numbers decides the order:
 
 ```text
-elapsed time (17 bits) | boardings (3) | reversed time to spare (17) | event (26)
+elapsed time (18 bits) | boardings (3) | reversed time to spare (18) | event (24)
 ```
+
+No step along an edge makes the elapsed time, the boardings or the third part smaller. So when an event leaves the queue with its best values, nothing that is still waiting can improve it. That also holds for edges that take no time, such as a train that leaves at the very second when the walk to it ends: the order then depends on the boardings, which such an edge can only raise.
+
+A search over V events and E edges takes O((V + E) log E) time. V is twice the number of train hops, and an arrival has at most one change edge for each platform of its station. The rest is memory in proportion to V.
+
+Eighteen bits hold the 172,800 seconds of the longest window, two days. The router refuses longer windows and graphs with more than 16 million events, because either would spoil the order without any other sign.
 
 ## Trains that nobody can use
 

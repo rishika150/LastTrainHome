@@ -11,9 +11,10 @@ import java.util.Arrays;
  */
 final class EventQueue {
 
-    /** Enough for the 86,400 seconds of the longest time window. */
-    static final int TIME_BITS = 17;
-    private static final int RANK_BITS = 20;
+    /** Enough for the 172,800 seconds of the longest time window, which is two days. */
+    static final int TIME_BITS = 18;
+    /** Boardings and time to spare, see {@link Dijkstra}. */
+    private static final int RANK_BITS = TIME_BITS + 3;
     private static final int VERTEX_BITS = 63 - TIME_BITS - RANK_BITS;
 
     static final int MOST_VERTICES = 1 << VERTEX_BITS;

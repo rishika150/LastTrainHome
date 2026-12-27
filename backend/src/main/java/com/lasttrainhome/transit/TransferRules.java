@@ -12,6 +12,15 @@ public record TransferRules(Map<String, Map<String, Walk>> walks) {
 
     /** An assumed walk comes from a default because nothing better is known. */
     public record Walk(int seconds, boolean assumed) {
+
+        /** More than a day. It keeps mistakes in a feed or in the settings from overflowing a time. */
+        private static final int LONGEST = 99_999;
+
+        public Walk {
+            if (seconds < 0 || seconds > LONGEST) {
+                throw new IllegalArgumentException("A walk must take between 0 and " + LONGEST + " seconds, not " + seconds);
+            }
+        }
     }
 
     public TransferRules {

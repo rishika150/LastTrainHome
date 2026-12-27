@@ -23,13 +23,14 @@ public final class GraphRouter implements Router {
 
     public static final int MAX_CHANGES = 3;
     private static final int MAX_BUFFER_SECONDS = 10 * 60;
+    private static final int LONGEST_WINDOW = 2 * Timetable.SECONDS_PER_DAY;
 
     private final Set<String> stationIds;
     private final EventGraph graph;
     private final int latest;
 
     public GraphRouter(Timetable timetable, LocalDate travelDate, int bufferSeconds) {
-        this(timetable, travelDate, bufferSeconds, 2 * Timetable.SECONDS_PER_DAY);
+        this(timetable, travelDate, bufferSeconds, LONGEST_WINDOW);
     }
 
     /**
@@ -86,6 +87,9 @@ public final class GraphRouter implements Router {
         }
         if (until < from) {
             throw new IllegalArgumentException("The window must not end before it starts");
+        }
+        if (until - from > LONGEST_WINDOW) {
+            throw new IllegalArgumentException("The window must not be longer than two days");
         }
         if (until > latest) {
             throw new IllegalArgumentException("The window ends after the last train in this graph may start");

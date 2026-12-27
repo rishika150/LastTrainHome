@@ -15,9 +15,11 @@ import com.lasttrainhome.planning.MeetingResult.Outcome;
 import com.lasttrainhome.planning.Suggestion.Constraint;
 import com.lasttrainhome.routing.BruteForceRouter.Best;
 import com.lasttrainhome.routing.Ride;
+import com.lasttrainhome.transit.FeedInfo;
 import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.Station;
+import com.lasttrainhome.transit.StopTime;
 import com.lasttrainhome.transit.Timetable;
 import com.lasttrainhome.transit.Trip;
 import java.time.DayOfWeek;
@@ -25,6 +27,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -351,6 +354,69 @@ class GroupOptimiserTest {
             assertTrue(outcomes.getOrDefault(outcome, 0) >= 15, counts);
         }
         assertTrue(suggestions >= 50 && fallbacks >= 20 && failures >= 20, counts);
+    }
+
+    /**
+     * The same comparison around midnight, where trains of three service days meet, for every size of
+     * group. Some trains run daily and others only on the day before, the day itself or the day after.
+     */
+    @Test
+    void agreesWithTryingEverythingAroundMidnight() {
+        Map<Outcome, Integer> outcomes = new HashMap<>();
+        Map<Integer, Integer> meetingsBySize = new HashMap<>();
+        Set<LocalDate> serviceDates = new HashSet<>();
+        int afterMidnight = 0;
+        for (int seed = 0; seed < 700; seed++) {
+            Request request = aroundMidnight(seed, 2 + seed % 7);
+            MeetingResult result = compare(seed, request);
+            outcomes.merge(result.outcome(), 1, Integer::sum);
+            for (Meeting meeting : result.meetings()) {
+                meetingsBySize.merge(request.people().size(), 1, Integer::sum);
+                afterMidnight += meeting.end() > Timetable.SECONDS_PER_DAY ? 1 : 0;
+                meeting.itineraries().forEach(each -> each.homeward().rides().forEach(ride -> serviceDates.add(ride.serviceDate())));
+            }
+        }
+        String counts = outcomes + ", meetings by size " + meetingsBySize + ", after midnight " + afterMidnight;
+        System.out.println("Around midnight: " + counts);
+        assertEquals(Set.of(DATE.minusDays(1), DATE, DATE.plusDays(1)), serviceDates);
+        for (int size = 2; size <= 8; size++) {
+            assertTrue(meetingsBySize.getOrDefault(size, 0) >= 10, counts);
+        }
+        assertTrue(afterMidnight >= 30 && outcomes.getOrDefault(Outcome.TOO_SHORT, 0) >= 30, counts);
+    }
+
+    /** Moves a random request to the night before or after the travel date, and gives every train a service. */
+    private static Request aroundMidnight(int seed, int size) {
+        Request request = randomRequest(seed);
+        Random random = new Random(seed);
+        Set<DayOfWeek> everyDay = EnumSet.allOf(DayOfWeek.class);
+        LocalDate first = DATE.minusDays(3);
+        LocalDate last = DATE.plusDays(3);
+        List<Service> services = List.of(new Service("DAILY", everyDay, first, last, Set.of(), Set.of()),
+                new Service("BEFORE", Set.of(DATE.minusDays(1).getDayOfWeek()), first, last, Set.of(), Set.of()),
+                new Service("AFTER", Set.of(DATE.plusDays(1).getDayOfWeek()), first, last, Set.of(), Set.of()));
+        boolean early = seed % 3 == 0;
+        List<Trip> trips = new ArrayList<>();
+        for (Trip trip : request.timetable().trips()) {
+            // An early group needs trains of the night before, which are written after 24:00 on that day.
+            int kind = random.nextInt(4);
+            String service = kind < 2 || trips.isEmpty() ? "DAILY" : kind == 2 ? (early ? "BEFORE" : "DAILY") : early ? "DAILY" : "AFTER";
+            int hours = service.equals("BEFORE") ? 14 : service.equals("AFTER") ? -10 : early && random.nextBoolean() ? 14 : early ? -10 : 13;
+            trips.add(new Trip(trip.id(), trip.route(), service, trip.stopTimes().stream().map(stop -> new StopTime(stop.stationId(),
+                    stop.platformId(), stop.arrival() + hours * 3600, stop.departure() + hours * 3600, stop.canBoard(), stop.canAlight())).toList()));
+        }
+        Timetable timetable = new Timetable(
+                request.timetable().stations(), services, trips, request.timetable().transfers(), FeedInfo.NONE);
+        int moved = (early ? -10 : 13) * 3600;
+        List<Participant> people = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            // Large groups rarely share a station when everyone starts somewhere else.
+            Participant person = request.people().get(size > 4 ? i % 2 : i % request.people().size());
+            int from = Math.min(person.availableFrom() + moved + 300 * random.nextInt(4), Timetable.SECONDS_PER_DAY - 60);
+            people.add(new Participant("P" + i, person.originId(), person.homeId(), from,
+                    from + 3600 + 300 * random.nextInt(size > 4 ? 48 : 36), size > 4 ? 3 : person.maxChanges()));
+        }
+        return new Request(timetable, people, List.of(60, 1800, 3600).get(random.nextInt(3)), request.buffer());
     }
 
     @Test
