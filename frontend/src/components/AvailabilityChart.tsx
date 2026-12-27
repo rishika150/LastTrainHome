@@ -23,7 +23,7 @@ export function AvailabilityChart({ members, travelDate, you }: Props) {
           ? `Everyone is out between ${timeOf(overlapStart)} and ${timeOf(overlapEnd)}. Journeys have to fit in as well.`
           : members.length > 1
             ? 'There is no time when everyone is out.'
-            : 'The time between setting off and being home.'}
+            : 'The time between leaving and reaching the home station.'}
       </figcaption>
       <div className="axis" aria-hidden>
         {hourMarks(from, until).map((minute) => (

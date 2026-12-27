@@ -106,7 +106,7 @@ export function RunningLateDialog({ member, onClose }: { member: Member; onClose
               You would be available from <strong>{timeOf(minute)}</strong> instead of {member.availableFrom}.
             </>
           ) : (
-            'That leaves no time before you must be home. Change your deadline first.'
+            'That leaves no time before you must be at your home station. Change your deadline first.'
           )}
         </p>
         <button type="submit" className="button primary" disabled={busy || !possible}>

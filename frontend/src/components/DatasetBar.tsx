@@ -36,14 +36,12 @@ export function DatasetBar() {
               <code>{dataset.version}</code>
             </dd>
           </dl>
-          <h3>What the times leave out</h3>
+          <h3>What to know about the times</h3>
           <ul>
-            {dataset.assumedWalkingSeconds !== null && (
-              <li>
-                Where the timetable gives no walking time between two trains, {Math.round(dataset.assumedWalkingSeconds / 60)} minutes are
-                assumed. Those walks are marked “assumed”.
-              </li>
-            )}
+            {dataset.notes.map((note) => (
+              <li key={note}>{note}.</li>
+            ))}
+            {dataset.assumedWalkingSeconds !== null && <li>Assumed walks are marked “assumed” in every journey.</li>}
             <li>Walking between a station’s entrance and its platforms is not included, so allow extra time for it.</li>
             <li>Every time refers to trains running exactly to the timetable.</li>
           </ul>

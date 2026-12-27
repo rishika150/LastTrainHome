@@ -13,12 +13,12 @@ export function ExampleEvening() {
     <figure className="example">
       <figcaption>
         <strong>How the time is found</strong>
-        <span>Bilal arrives last, so the meeting starts at 18:30. Asha’s train home leaves first, so it ends at 20:00.</span>
+        <span>Bilal arrives last, so the meeting starts at 18:30. Asha’s train to the home station leaves first, so it ends at 20:00.</span>
       </figcaption>
       <svg
         viewBox="0 0 500 222"
         role="img"
-        aria-label="Example: Asha travels from 18:05 to 18:20 and must leave at 20:00 to be home by 20:45. Bilal travels from 18:15 to 18:30 and could stay until 20:15. They have from 18:30 to 20:00 together, 1 hour 30 minutes."
+        aria-label="Example: Asha travels from 18:05 to 18:20 and must leave at 20:00 to reach the home station by 20:45. Bilal travels from 18:15 to 18:30 and could stay until 20:15. They have from 18:30 to 20:00 together, 1 hour 30 minutes."
       >
         <rect x={x(30)} y="26" width={x(120) - x(30)} height="150" fill="var(--together)" />
         <path d={`M${x(30)} 26v150M${x(120)} 26v150`} stroke="var(--teal)" strokeWidth="1.5" />
@@ -57,7 +57,7 @@ export function ExampleEvening() {
           <i className="key-stay" /> At the station
         </li>
         <li>
-          <i className="key-deadline" /> Must be home
+          <i className="key-deadline" /> Home station deadline
         </li>
       </ul>
     </figure>

@@ -155,7 +155,7 @@ function Deadline({ journey, member, travelDate }: { journey: Journey; member: M
   if (journey.rides.length === 0) return null;
   return (
     <p className="deadline-line">
-      Home at <strong>{clockOn(journey.arrival, travelDate)}</strong>, {spare === 0 ? 'exactly at the deadline' : <strong>{duration(spare)} before the deadline</strong>} of{' '}
+      At {journey.to.name}, the home station, at <strong>{clockOn(journey.arrival, travelDate)}</strong>, {spare === 0 ? 'exactly at the deadline' : <strong>{duration(spare)} before the deadline</strong>} of{' '}
       {deadline(member, travelDate)}.
     </p>
   );
@@ -244,7 +244,7 @@ function MissedConnections({ itinerary, member, travelDate }: { itinerary: Itine
       <h2 id="missed-heading">If a connection is missed</h2>
       <ul>
         {itinerary.missedConnections.map((missed) => (
-          <Missed key={missed.missedTripId} missed={missed} member={member} travelDate={travelDate} />
+          <Missed key={missed.missedTripId} missed={missed} home={itinerary.homeward.to.name} member={member} travelDate={travelDate} />
         ))}
       </ul>
       <p className="hint">This compares timetables only. It does not say how likely a delay is.</p>
@@ -252,7 +252,7 @@ function MissedConnections({ itinerary, member, travelDate }: { itinerary: Itine
   );
 }
 
-function Missed({ missed, member, travelDate }: { missed: MissedConnection; member: Member; travelDate: string }) {
+function Missed({ missed, home, member, travelDate }: { missed: MissedConnection; home: string; member: Member; travelDate: string }) {
   const { fallback } = missed;
   return (
     <li className={fallback ? 'has-fallback' : 'no-fallback'}>
@@ -261,12 +261,12 @@ function Missed({ missed, member, travelDate }: { missed: MissedConnection; memb
       </p>
       {fallback ? (
         <p>
-          Take the {clock(fallback.departure)} {fallback.rides.map((ride) => ride.line.name).join(', then ')} and be home at{' '}
-          <strong>{clockOn(fallback.arrival, travelDate)}</strong>. That is still before {deadline(member, travelDate)}.
+          Take the {clock(fallback.departure)} {fallback.rides.map((ride) => ride.line.name).join(', then ')} and reach {fallback.to.name} at{' '}
+          <strong>{clockOn(fallback.arrival, travelDate)}</strong>. That is still in time for {deadline(member, travelDate)}.
         </p>
       ) : (
         <p>
-          <strong>No later train gets {member.name} home by {deadline(member, travelDate)}.</strong> This connection has to work.
+          <strong>No later train reaches {home} by {deadline(member, travelDate)}.</strong> This connection has to work.
         </p>
       )}
     </li>

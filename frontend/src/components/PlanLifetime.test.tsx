@@ -15,3 +15,9 @@ it('warns before a plan is made that it will not last until a later meeting', ()
   expect(screen.getByRole('status')).toHaveTextContent('This plan is deleted before the meeting');
   expect(screen.getByRole('status')).toHaveTextContent('48 hours after you create them. This one is deleted on Tue 29 Dec at 23:16, and you meet on Friday, 19 March 2027.');
 });
+
+it('does not say "before the meeting" when it only ends on the same day', () => {
+  render(<PlanLifetime travelDate="2026-12-29" expiresAt={DELETED} made />);
+  expect(screen.getByRole('status')).toHaveTextContent('This plan is deleted on the day of the meeting');
+  expect(screen.getByRole('status')).toHaveTextContent('Tue 29 Dec at 23:16');
+});

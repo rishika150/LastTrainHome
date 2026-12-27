@@ -86,7 +86,7 @@ export function exactTime(moment: string): string {
   return seconds === '00' ? `${hours}:${minutes}` : `${hours}:${minutes}:${seconds}`;
 }
 
-/** Reads "4 h 0 min 30 s" as seconds. */
+/** Reads "4 h 30 s" as seconds. */
 export function secondsIn(text: string): number {
   const amount = (unit: string) => Number(new RegExp(`(\\d+) ${unit}\\b`).exec(text)?.[1] ?? 0);
   return amount('h') * 3600 + amount('min') * 60 + amount('s');

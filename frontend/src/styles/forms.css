@@ -264,6 +264,13 @@ select:focus-visible {
   }
 }
 
+/* Two time fields beside each other need about 22rem, or their labels wrap differently. */
+@media (max-width: 22rem) {
+  .field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .field-row .field {
   margin-bottom: 0.4rem;
 }

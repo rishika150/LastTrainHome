@@ -55,7 +55,7 @@ export function MeetingChart({ recommendation, group }: Props) {
               </span>
             </span>
             <span className="visually-hidden">
-              {`Arrives ${clock(itinerary.outbound.arrival)}, must leave ${clock(itinerary.homeward.departure)}, home at ${clock(itinerary.homeward.arrival)}, deadline ${deadline(member, group.travelDate)}.`}
+              {`Arrives ${clock(itinerary.outbound.arrival)}, must leave ${clock(itinerary.homeward.departure)}, at the home station at ${clock(itinerary.homeward.arrival)}, deadline ${deadline(member, group.travelDate)}.`}
             </span>
           </li>
         ))}
@@ -80,7 +80,7 @@ export function MeetingChart({ recommendation, group }: Props) {
           <i className="key-together" /> Everyone is there
         </li>
         <li>
-          <House aria-hidden /> Must be home
+          <House aria-hidden /> Home station deadline
         </li>
       </ul>
     </div>

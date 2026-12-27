@@ -48,6 +48,38 @@
   margin-top: 0.6rem;
 }
 
+.journey-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.journey-links span {
+  margin-right: 0.25rem;
+  color: var(--muted);
+}
+
+.journey-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.4rem 0.8rem 0.3rem;
+  border: 1.5px solid var(--teal);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.journey-links a:hover {
+  background: var(--teal-pale);
+}
+
 .no-meeting p:not(.lead) {
   margin-top: 0.75rem;
   max-width: 70ch;
@@ -172,6 +204,10 @@
   font-size: 0.92rem;
   color: var(--muted);
   text-wrap: pretty;
+}
+
+.choices-section .more p + p {
+  margin-top: 0.6rem;
 }
 
 .choices-section .more p {
@@ -404,15 +440,12 @@
   stroke-width: 7;
 }
 
-/* A white tube with a dark outline is the usual sign for platforms that are joined. */
-.schematic .connector {
-  stroke: var(--ink);
-  stroke-width: 9;
-}
-
-.schematic .connector-inside {
-  stroke: var(--surface);
-  stroke-width: 4;
+/* Thin, gray and dotted, so that nobody takes it for a line or for a way to walk. */
+.schematic .same-station {
+  stroke: #6b7488;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 6;
 }
 
 .schematic .platform-mark {
@@ -434,11 +467,6 @@
 .schematic .node-stop text {
   font-size: 12.5px;
   font-weight: 500;
-}
-
-.schematic .node-meeting .connector {
-  stroke: var(--teal);
-  stroke-width: 5;
 }
 
 .schematic .node-meeting .platform-mark {
@@ -470,15 +498,6 @@
 .schematic .faded text {
   font-weight: 500;
   fill: var(--muted);
-}
-
-.schematic .faded .connector {
-  stroke: #8b93a5;
-  stroke-width: 7;
-}
-
-.schematic .faded .connector-inside {
-  stroke-width: 3;
 }
 
 .schematic .node-interchange.faded .platform-mark {
@@ -519,6 +538,12 @@
 .legend .key-interchange {
   border: 3px solid var(--ink);
   background: var(--surface);
+}
+
+.legend .key-same {
+  height: 0;
+  border-top: 3px dotted #6b7488;
+  border-radius: 0;
 }
 
 .legend .key-other {

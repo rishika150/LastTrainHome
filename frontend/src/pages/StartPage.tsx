@@ -37,7 +37,7 @@ export function StartPage() {
       <div className="start-intro">
         <h1>Where can everyone meet?</h1>
         <p className="lead">
-          Find the metro station that gives your group the most time together, with a train home for everyone.
+          Find the metro station that gives your group the most time together, with a train back to every home station.
         </p>
         <ExampleEvening />
         <ol className="how">

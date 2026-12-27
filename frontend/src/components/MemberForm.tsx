@@ -25,7 +25,7 @@ export function memberErrors(member: MemberDetails): Record<string, string> {
   if (!member.originStationId) errors.originStationId = 'Choose your starting station';
   if (!member.homeStationId) errors.homeStationId = 'Choose your home station';
   if (!member.availableFrom) errors.availableFrom = 'Enter the time you are available from';
-  if (!member.homeBy) errors.homeBy = 'Enter the time you must be home';
+  if (!member.homeBy) errors.homeBy = 'Enter the latest time to reach your home station';
   else if (deadlineMinute(member) <= startMinute(member)) {
     errors.homeBy = 'This is before you are available. If you mean the next morning, tick “The next day”';
   } else if (deadlineMinute(member) - startMinute(member) > 24 * 60) {
@@ -86,7 +86,7 @@ export function MemberFields({ member, travelDate, errors, onChange }: FieldsPro
         <Field label="Available from" error={errors.availableFrom}>
           {(ids) => <input {...ids} type="time" value={member.availableFrom} onChange={(event) => set({ availableFrom: event.target.value })} />}
         </Field>
-        <Field label="Must be home by" error={errors.homeBy}>
+        <Field label="At home station by" error={errors.homeBy} hint="Allow extra time to your door">
           {(ids) => (
             <input
               {...ids}

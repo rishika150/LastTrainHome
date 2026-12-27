@@ -83,9 +83,9 @@ test('says what happens when a connection home is missed', async ({ page, browse
     await page.getByRole('button', { name: /Going home/ }).click();
     const missed = page.getByRole('region', { name: 'If a connection is missed' });
     if (itinerary === saved.itinerary) {
-      await expect(missed).toContainText(`be home at ${exactTime(saved.missed.fallback.arrival)}`);
+      await expect(missed).toContainText(`at ${exactTime(saved.missed.fallback.arrival)}`);
     } else {
-      await expect(missed).toContainText(`No later train gets ${itinerary.name} home by`);
+      await expect(missed).toContainText(`No later train reaches ${itinerary.homeward.to.name} by`);
     }
     await expect(missed).toContainText('It does not say how likely a delay is.');
   }
@@ -109,7 +109,7 @@ test('explains why nothing works, and lets people review a checked suggestion', 
 
   await page.getByRole('button', { name: 'Review this change' }).first().click();
   await expect(page.getByText('It counts only when you save.')).toBeVisible();
-  const field = page.getByLabel(mine.change === 'HOME_LATER' ? 'Must be home by' : 'Available from');
+  const field = page.getByLabel(mine.change === 'HOME_LATER' ? 'At home station by' : 'Available from');
   await expect(field).toHaveValue(mine.suggested.slice(11, 16));
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByText('This result is out of date')).toHaveCount(0);
@@ -133,7 +133,7 @@ test('explains impossible journeys, and refuses a day without a timetable', asyn
   await page.getByRole('button', { name: 'Meeting settings' }).click();
   await page.getByLabel('Day', { exact: true }).fill('2028-06-01');
   await page.getByRole('button', { name: 'Save settings' }).click();
-  await expect(page.getByLabel('Day', { exact: true })).toHaveAccessibleDescription(/covers Tuesday, 1 December 2026 to Friday, 31 December 2027/);
+  await expect(page.getByLabel('Day', { exact: true })).toHaveAccessibleDescription(/covers Tuesday,? 1 December 2026 to Friday,? 31 December 2027/);
 });
 
 test('warns when the timetable covers only a part of the evening', async ({ page, browser }) => {
@@ -223,7 +223,11 @@ for (const width of [1280, 390]) {
           const points = Array.from({ length: 21 }, (_, step) => new DOMPoint(box.x + (box.width * step) / 20, box.y + box.height / 2).matrixTransform(matrix ?? undefined));
           return { name: text.textContent, points, slanted: text.hasAttribute('transform'), box: text.getBoundingClientRect() };
         });
-        const stations = [...svg.querySelectorAll('g:not(.node-stop) > .station-shape')].map((rect) => rect.getBoundingClientRect());
+        const stations = [...svg.querySelectorAll('g:not(.node-stop) > .station-shape')].map((shape) => {
+          const box = shape.getBoundingClientRect();
+          // A dotted link between platforms has no width of its own.
+          return new DOMRect(box.x - (box.width < 4 ? 3 : 0), box.y, Math.max(box.width, 6), box.height);
+        });
         const inside = (point: DOMPoint, box: DOMRect) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom;
         return labels.flatMap((label) => [
           ...stations.filter((box) => label.points.some((point) => inside(point, box))).map(() => `${label.name} covers a station`),

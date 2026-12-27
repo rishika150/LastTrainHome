@@ -64,6 +64,10 @@ export function SchematicMap({ itineraries, station, highlight, direction: fixed
     if (element) element.scrollLeft = direction === 'outbound' ? element.scrollWidth : 0;
   }, [direction, scale, map]);
 
+  const shown = map.nodes.filter((node) => showStops || node.kind !== 'stop').map((node) => node.station.name);
+  const repeated = [...new Set(shown.filter((name, index) => shown.indexOf(name) !== index))];
+  const shortened = map.nodes.filter((node) => node.people.length > 0 && shortNames(node.people, compact) !== names(node.people)).map((node) => names(node.people));
+
   const step = (by: 1 | -1) => {
     const next = by === 1 ? ZOOMS.find((each) => each > scale + 0.01) : ZOOMS.findLast((each) => each < scale - 0.01);
     if (next) setZoom(next);
@@ -145,12 +149,7 @@ export function SchematicMap({ itineraries, station, highlight, direction: fixed
             ))}
           {map.nodes.map((node) => (
             <g key={`${node.station.id}-${node.x}-${node.top}`} className={faded(`node-${node.kind}`, node.memberIds)}>
-              {node.rows.length > 1 && (
-                <>
-                  <line className="connector station-shape" x1={node.x} x2={node.x} y1={node.top} y2={node.bottom} />
-                  {node.kind !== 'meeting' && <line className="connector-inside" x1={node.x} x2={node.x} y1={node.top} y2={node.bottom} />}
-                </>
-              )}
+              {node.rows.length > 1 && <line className="same-station station-shape" x1={node.x} x2={node.x} y1={node.top} y2={node.bottom} />}
               {node.rows.map((row) => (
                 <circle key={row} className="platform-mark station-shape" cx={node.x} cy={row} r={node.kind === 'stop' ? 3 : 7} />
               ))}
@@ -199,13 +198,22 @@ export function SchematicMap({ itineraries, station, highlight, direction: fixed
               <i className="key-interchange" /> Change of train
             </li>
           )}
+          {map.nodes.some((node) => node.rows.length > 1) && (
+            <li>
+              <i className="key-same" /> The same station, not a line
+            </li>
+          )}
           {highlight !== undefined && itineraries.length > 1 && (
             <li>
               <i className="key-other" /> Other people’s routes
             </li>
           )}
         </ul>
-        <p className="hint">Schematic of these journeys only. Not to scale and not geographic.</p>
+        <p className="hint">
+          Schematic of these journeys only. Not to scale and not geographic.
+          {repeated.length > 0 && ` ${names(repeated)} ${repeated.length === 1 ? 'appears' : 'appear'} more than once, because routes pass on different lines.`}
+        </p>
+        {shortened.length > 0 && <p className="hint">Names in full: {shortened.join('; ')}.</p>}
       </figcaption>
     </figure>
   );

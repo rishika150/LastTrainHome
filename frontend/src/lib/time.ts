@@ -34,7 +34,7 @@ export function clockOn(moment: string, travelDate: string): string {
 
 const secondsBetween = (from: string, until: string) => (Date.parse(until) - Date.parse(from)) / 1000;
 
-/** "1 h 30 min", "45 min", "2 h" or, when there are seconds, "4 h 0 min 30 s". Nothing is rounded away. */
+/** "1 h 30 min", "45 min", "2 h" or, when there are seconds, "4 h 30 s". Nothing is rounded away. */
 export function duration(seconds: number): string {
   const total = Math.abs(Math.round(seconds));
   const hours = Math.floor(total / 3600);
@@ -42,7 +42,7 @@ export function duration(seconds: number): string {
   const rest = total % 60;
   const parts = [];
   if (hours) parts.push(`${hours} h`);
-  if (minutes || (hours && rest)) parts.push(`${minutes} min`);
+  if (minutes) parts.push(`${minutes} min`);
   if (rest) parts.push(`${rest} s`);
   return parts.join(' ') || '0 min';
 }
@@ -98,10 +98,10 @@ export function minuteOn(moment: string, travelDate: string): number {
 /** Centers a label on its hour, except at the ends, where it would stick out of the chart. */
 export const markShift = (percent: number) => (percent < 4 ? '0' : percent > 96 ? '-100%' : '-50%');
 
-/** Whole hours to label on a chart, at most seven of them. */
+/** Whole hours to label on a chart, at most six of them, so that they fit on a phone. */
 export function hourMarks(from: number, until: number): number[] {
   const hours = Math.ceil(until / 60) - Math.floor(from / 60);
-  const step = [1, 2, 3, 4, 6, 8].find((size) => hours / size <= 6) ?? 8;
+  const step = [1, 2, 3, 4, 6, 8, 12].find((size) => hours / size <= 5) ?? 12;
   const marks = [];
   for (let hour = Math.ceil(from / 60 / step) * step; hour * 60 <= until; hour += step) marks.push(hour * 60);
   return marks;

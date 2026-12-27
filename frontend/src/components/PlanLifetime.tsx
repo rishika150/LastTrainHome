@@ -1,5 +1,5 @@
 import { Clock3 } from 'lucide-react';
-import { endsAfter, formatDate, formatMoment } from '../lib/time';
+import { addDays, endsAfter, formatDate, formatMoment } from '../lib/time';
 import { Notice } from './Notice';
 
 interface Props {
@@ -14,8 +14,10 @@ interface Props {
 export function PlanLifetime({ travelDate, expiresAt, made = false }: Props) {
   const deleted = formatMoment(expiresAt);
   if (travelDate && endsAfter(travelDate, expiresAt)) {
+    // On the day itself, it depends on the hour whether the meeting is over by then.
+    const before = endsAfter(addDays(travelDate, -1), expiresAt);
     return (
-      <Notice kind="warning" title="This plan is deleted before the meeting">
+      <Notice kind="warning" title={before ? 'This plan is deleted before the meeting' : 'This plan is deleted on the day of the meeting'}>
         <p>
           Plans are kept for 48 hours{made ? '' : ' after you create them'}. This one is deleted on <strong>{deleted}</strong>, and you meet on{' '}
           {formatDate(travelDate)}. Save your journey before then, for example as a screenshot.

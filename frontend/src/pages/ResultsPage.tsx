@@ -144,8 +144,16 @@ function Result({ plan, group }: Calculated) {
           {station}, {clock(selected.start)} to {clockOn(selected.end, plan.travelDate)}
         </h1>
         <p className="lead">
-          {duration(selected.durationSeconds)} together on {formatDate(plan.travelDate)}. Leave by {clock(selected.end)} so everyone can get home.
+          {duration(selected.durationSeconds)} together on {formatDate(plan.travelDate)}. Leave by {clock(selected.end)} so that everyone reaches their home station in time.
         </p>
+        <nav className="journey-links" aria-label="Individual journeys">
+          <span>Trains for</span>
+          {selected.itineraries.map((itinerary) => (
+            <Link key={itinerary.memberId} to={journeyPath(selected.station.id, itinerary.memberId)}>
+              {itinerary.name} <ArrowRight aria-hidden />
+            </Link>
+          ))}
+        </nav>
       </header>
 
       <Choices plan={plan} selected={selected} onSelect={(id) => setSearch({ station: id }, { replace: true, preventScrollReset: true })} />
@@ -177,6 +185,8 @@ function Result({ plan, group }: Calculated) {
     </>
   );
 }
+
+const journeyPath = (stationId: string, memberId: string) => `${encodeURIComponent(stationId)}/${memberId}`;
 
 function limitText(selected: Recommendation): string {
   const last = namesOf(selected, selected.startSetBy);
@@ -243,9 +253,17 @@ function Choices({ plan, selected, onSelect }: { plan: Plan; selected: Recommend
       <details className="more">
         <summary>What is reserved travel time?</summary>
         <p>
-          It is all of a person’s available time that they cannot spend at the meeting: time on trains, changes, waiting for the first train, and
-          arriving home before the deadline. So it is longer than the journey itself, which is shown for each person below. The maximum is that of
-          whoever has the most. Between equally long meetings, the one with the lower maximum comes first, because it is fairer.
+          It is the part of a person’s evening that cannot be spent at the meeting: from when they are available until they arrive, and from when
+          they leave until the time they must be at their home station. It includes trains, changes, waiting and any minutes to spare at the end, so
+          it is longer than the journeys themselves.
+        </p>
+        <p>
+          For example, someone is available from 18:00, arrives at 18:30, leaves at 20:00 and must be at the home station by 20:45. That reserves 30 +
+          45 minutes, which is 1 h 15 min.
+        </p>
+        <p>
+          The longest meeting always comes first. Only when two are equally long do we look at the person with the most reserved travel time, and
+          prefer the station where that is less. If that is equal too, fewer changes decide.
         </p>
       </details>
     </section>
@@ -279,8 +297,14 @@ function JourneyCard({ itinerary, station, travelDate }: { itinerary: Itinerary;
       <h3>{itinerary.name}</h3>
       {row('There', itinerary.outbound)}
       {row('Home', itinerary.homeward)}
-      {missed > 0 && <p className="card-warning">If a connection home is missed, there is no later train in time.</p>}
-      <Link to={`${encodeURIComponent(station)}/${itinerary.memberId}`} className="card-link">
+      {missed > 0 && (
+        <p className="card-warning">
+          {missed === itinerary.missedConnections.length
+            ? 'If a connection on the way home is missed, no later train is in time.'
+            : 'For one of the connections on the way home, no later train is in time.'}
+        </p>
+      )}
+      <Link to={journeyPath(station, itinerary.memberId)} className="card-link">
         See {itinerary.name}’s journey <ArrowRight aria-hidden />
       </Link>
     </li>
@@ -295,7 +319,7 @@ const REASONS: Record<Exclude<Plan['outcome'], 'FOUND' | 'TOO_SHORT'>, { title: 
   NO_SERVICE: { title: 'No trains run on this day', text: 'The timetable covers this day and has no service on it. Choose another day.' },
   UNREACHABLE: {
     title: 'No station works for everyone',
-    text: 'There is no station that each of you can reach and still get home from in time.',
+    text: 'There is no station that each of you can reach and still be back at your home station in time.',
   },
   NO_SHARED_TIME: {
     title: 'You would just miss each other',
@@ -334,7 +358,8 @@ function NoMeeting({ plan, group }: Calculated) {
       <header className="verdict no-meeting">
         <h1>{title}</h1>
         <p className="lead">{text}</p>
-        {blockedBy.length > 0 && (
+        {/* Of two people, each would always be fine without the other, so it says nothing. */}
+        {blockedBy.length > 0 && group.members.length > 2 && (
           <p>
             Without {blockedBy.length === 1 ? nameOf(blockedBy[0] ?? '') : `either ${blockedBy.map(nameOf).join(' or ')}`}, the others would have a station to
             meet at. Check the stations and times entered there first.
@@ -429,7 +454,7 @@ function SuggestedChange({ suggestion, name, travelDate, onReview }: SuggestedCh
   return (
     <li>
       <p>
-        <strong>{name}</strong> {later ? 'gets home by' : 'is available from'} <strong>{clockOn(suggestion.suggested, travelDate)}</strong> instead of{' '}
+        <strong>{name}</strong> {later ? 'reaches the home station by' : 'is available from'} <strong>{clockOn(suggestion.suggested, travelDate)}</strong> instead of{' '}
         {clockOn(suggestion.original, travelDate)}
       </p>
       <p className="suggestion-result">

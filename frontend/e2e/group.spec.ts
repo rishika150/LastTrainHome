@@ -10,7 +10,8 @@ test('a host creates a plan and a friend joins in another browser with the link'
   await pickStation(page, 'Starting station', 'University');
   await page.getByRole('button', { name: 'Create plan and invite others' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Tuesday, 16 March 2027' })).toBeVisible();
+  // Browsers differ in whether they write a comma after the weekday.
+  await expect(page.getByRole('heading', { name: /^Tuesday,? 16 March 2027$/ })).toBeVisible();
   await expect(page.getByText('One more person has to join before a meeting can be planned.')).toBeVisible();
   const link = await page.getByLabel('Invitation link').inputValue();
 
@@ -21,12 +22,12 @@ test('a host creates a plan and a friend joins in another browser with the link'
   await pickStation(friend, 'Starting station', 'South Depot');
   await friend.getByLabel('My home station is different').check();
   await pickStation(friend, 'Home station', 'Hostel Road');
-  await friend.getByLabel('Must be home by').fill('00:20');
+  await friend.getByLabel('At home station by').fill('00:20');
   await expect(friend.getByLabel('The next day, Wed 17 Mar')).toBeChecked();
   await friend.getByRole('button', { name: 'Join plan' }).click();
 
   await expect(friend.getByRole('heading', { name: 'Chitra You' })).toBeVisible();
-  await expect(friend.getByText('home by 00:20 (Wed 17 Mar)')).toBeVisible();
+  await expect(friend.getByText('at home station by 00:20 (Wed 17 Mar)')).toBeVisible();
   expect(friend.url(), 'the secret must not stay in the address').not.toContain('#');
 
   await page.getByRole('button', { name: 'Refresh' }).click();
@@ -34,8 +35,16 @@ test('a host creates a plan and a friend joins in another browser with the link'
   await expect(page.getByRole('link', { name: 'Find where to meet' })).toBeVisible();
 });
 
-test('the invitation can be copied, and a new link replaces the old one', async ({ page, browser, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('the invitation can be copied, and a new link replaces the old one', async ({ page, browser, context, browserName }) => {
+  // Only Chromium lets a test read the clipboard. In the others, the test looks at what the page writes to it.
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  else {
+    await page.addInitScript(() => {
+      let copied = '';
+      const clipboard = { writeText: (text: string) => Promise.resolve(void (copied = text)), readText: () => Promise.resolve(copied) };
+      Object.defineProperty(navigator, 'clipboard', { value: clipboard });
+    });
+  }
   const { group, invitationUrl } = await createGroup(page, ASHA);
   await page.goto(`/plans/${group.id}`);
   await page.getByRole('button', { name: 'Make a new link' }).click();
@@ -79,10 +88,12 @@ test('members cannot do what only the host may do', async ({ page, browser }) =>
 test('someone changes their times, and quickly says that they are late', async ({ page, browser }) => {
   const { id } = await groupOf(page, browser, [ASHA, BILAL]);
   await page.goto(`/plans/${id}`);
-  await page.getByRole('button', { name: 'Edit' }).click();
-  await page.getByLabel('Must be home by').fill('22:30');
+  // With the keyboard, because Safari does not give the focus to a button that is clicked.
+  await page.getByRole('button', { name: 'Edit' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByLabel('At home station by').fill('22:30');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('home by 22:30')).toBeVisible();
+  await expect(page.getByText('at home station by 22:30')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit' })).toBeFocused();
 
   await page.getByRole('button', { name: 'Running late' }).click();
@@ -97,11 +108,11 @@ test('someone can save their times although others have changed theirs meanwhile
   const { id, pages } = await groupOf(page, browser, [ASHA, BILAL]);
   await page.goto(`/plans/${id}`);
   await page.getByRole('button', { name: 'Edit' }).click();
-  await page.getByLabel('Must be home by').fill('22:15');
+  await page.getByLabel('At home station by').fill('22:15');
   if (pages[0]) await changeQuietly(pages[0], id, { availableFrom: '19:05' });
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('home by 22:15')).toBeVisible();
+  await expect(page.getByText('at home station by 22:15')).toBeVisible();
   await expect(page.getByText('from 19:05')).toBeVisible();
 });
 
@@ -109,15 +120,15 @@ test('an edit of the same details in two places is kept, and has to be confirmed
   const { id } = await groupOf(page, browser, [ASHA, BILAL]);
   await page.goto(`/plans/${id}`);
   await page.getByRole('button', { name: 'Edit' }).click();
-  await page.getByLabel('Must be home by').fill('22:15');
+  await page.getByLabel('At home station by').fill('22:15');
   await changeQuietly(page, id, { availableFrom: '18:45' });
 
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('alert')).toContainText('Someone changed this plan while you were editing');
-  await expect(page.getByLabel('Must be home by')).toHaveValue('22:15');
+  await expect(page.getByLabel('At home station by')).toHaveValue('22:15');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('home by 22:15')).toBeVisible();
+  await expect(page.getByText('at home station by 22:15')).toBeVisible();
 });
 
 test('members leave or are removed, and the host closes the plan', async ({ page, browser }) => {

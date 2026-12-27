@@ -226,7 +226,7 @@ function MemberRow({ member, travelDate, stationName, you, actions }: MemberRowP
         </h3>
         <p className="route">
           {stationName(member.originStationId)}
-          {sameHome ? ' and back' : <ArrowRight aria-label="then home to" />}
+          {sameHome ? ' and back' : <ArrowRight aria-label="and home station" />}
           {!sameHome && stationName(member.homeStationId)}
         </p>
         <p className="limits">
@@ -234,7 +234,7 @@ function MemberRow({ member, travelDate, stationName, you, actions }: MemberRowP
             <Clock3 aria-hidden /> from {member.availableFrom}
           </span>
           <span>
-            <House aria-hidden /> home by {deadline(member, travelDate)}
+            <House aria-hidden /> at home station by {deadline(member, travelDate)}
           </span>
           <span>{member.maxChanges === 0 ? 'direct trains only' : `up to ${member.maxChanges} change${member.maxChanges === 1 ? '' : 's'}`}</span>
         </p>

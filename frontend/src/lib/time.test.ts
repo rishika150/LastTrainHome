@@ -44,8 +44,8 @@ describe('times', () => {
     [90, '1 min 30 s'],
     [3600, '1 h'],
     [5400, '1 h 30 min'],
-    [7230, '2 h 0 min 30 s'],
-    [3601, '1 h 0 min 1 s'],
+    [7230, '2 h 30 s'],
+    [3601, '1 h 1 s'],
     [3599, '59 min 59 s'],
   ])('writes %i seconds as %s', (seconds, text) => {
     expect(duration(seconds)).toBe(text);
@@ -53,8 +53,8 @@ describe('times', () => {
 
   // Three meetings of the sample timetable, which looked contradictory while their seconds were hidden.
   it.each([
-    ['2027-03-19T18:44:00+05:30', '2027-03-19T22:44:30+05:30', '18:44', '22:44:30', '4 h 0 min 30 s'],
-    ['2027-03-19T18:48:30+05:30', '2027-03-19T22:49:00+05:30', '18:48:30', '22:49', '4 h 0 min 30 s'],
+    ['2027-03-19T18:44:00+05:30', '2027-03-19T22:44:30+05:30', '18:44', '22:44:30', '4 h 30 s'],
+    ['2027-03-19T18:48:30+05:30', '2027-03-19T22:49:00+05:30', '18:48:30', '22:49', '4 h 30 s'],
     ['2027-03-19T18:40:30+05:30', '2027-03-19T22:40:00+05:30', '18:40:30', '22:40', '3 h 59 min 30 s'],
   ])('shows a start, an end and a length that add up (%s)', (start, end, shownStart, shownEnd, length) => {
     expect([clock(start), clock(end)]).toEqual([shownStart, shownEnd]);
@@ -80,6 +80,6 @@ describe('times', () => {
 
   it('never labels so many hours that they would overlap', () => {
     expect(hourMarks(1080, 1380)).toEqual([1080, 1140, 1200, 1260, 1320, 1380]);
-    for (let until = 90; until <= 48 * 60; until += 45) expect(hourMarks(0, until).length).toBeLessThanOrEqual(7);
+    for (let until = 90; until <= 48 * 60; until += 45) expect(hourMarks(0, until).length).toBeLessThanOrEqual(6);
   });
 });

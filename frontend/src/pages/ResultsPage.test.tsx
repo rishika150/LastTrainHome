@@ -81,6 +81,7 @@ it.each<[Outcome, string]>([
 });
 
 it('names the person whose details make every station impossible', async () => {
+  vi.mocked(api.readGroup).mockResolvedValue({ ...group, members: [...group.members, { id: 'c', name: 'Chitra', ...person }] });
   vi.spyOn(api, 'plan').mockResolvedValue(
     plan('UNREACHABLE', { noMeeting: { closest: null, shortfallSeconds: null, blockedBy: ['b'], suggestions: [] } }),
   );
@@ -120,5 +121,5 @@ it('asks people to wait when the limit is reached', async () => {
   vi.spyOn(api, 'plan').mockRejectedValue(new ApiError(429, 'TOO_MANY_REQUESTS', 'Try again in 40 seconds'));
   show();
   expect(await screen.findByText('Please wait a moment')).toBeVisible();
-  expect(screen.getByText('Try again in 40 seconds')).toBeVisible();
+  expect(screen.getByText('Try again in 40 seconds.')).toBeVisible();
 });

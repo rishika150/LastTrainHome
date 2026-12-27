@@ -37,7 +37,7 @@ async function fillIn(page: Page, person: Person) {
     await pickStation(page, 'Home station', person.home);
   }
   await page.getByLabel('Available from').fill(person.available);
-  await page.getByLabel('Must be home by').fill(person.homeBy);
+  await page.getByLabel('At home station by').fill(person.homeBy);
 }
 
 async function join(browser: Browser, link: string, person: Person): Promise<Page> {
@@ -104,11 +104,11 @@ test('three friends plan an evening, and one of them is late', async ({ page, br
   await page.getByRole('link', { name: 'See Bilal’s journey' }).click();
   await page.getByRole('button', { name: /Going home/ }).click();
   const missed = page.getByRole('region', { name: 'If a connection is missed' });
-  await expect(missed).toContainText('be home at 23:14:30');
+  await expect(missed).toContainText('reach Eastgate at 23:14:30');
   await picture(page, '04-itinerary', { width: 1280, height: 1180 });
   await picture(page, '08-mobile-itinerary', PHONE);
   await page.getByLabel('Person').selectOption('Asha');
-  await expect(missed).toContainText('No later train gets Asha home by 23:15');
+  await expect(missed).toContainText('No later train reaches Cargo Road by 23:15');
 
   // Bilal is late, so another station becomes better.
   await bilal.getByRole('button', { name: 'Running late' }).click();
@@ -133,7 +133,7 @@ test('three friends plan an evening, and one of them is late', async ({ page, br
   await expect(page.getByRole('heading', { name: 'You can meet, but not for 4 h' })).toBeVisible();
   await expect(page.getByText('The most you can have is 3 h 47 min 30 s')).toBeVisible();
   await expect(page.getByText('12 min 30 s too short')).toBeVisible();
-  await expect(page.getByText(/Asha gets home by 23:25 instead of 23:15/)).toBeVisible();
+  await expect(page.getByText(/Asha reaches the home station by 23:25 instead of 23:15/)).toBeVisible();
   await picture(page, '05-infeasible-plan', { width: 1280, height: 1100 });
   await picture(page, '10-mobile-infeasible-plan', PHONE);
   await page.getByRole('button', { name: 'Review this change' }).click();

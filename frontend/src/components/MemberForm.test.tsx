@@ -25,7 +25,7 @@ it('explains what is missing and goes to the first problem', async () => {
 
 it('understands that a time after midnight is on the next day', () => {
   show(ASHA, vi.fn());
-  fireEvent.change(screen.getByLabelText('Must be home by'), { target: { value: '00:30' } });
+  fireEvent.change(screen.getByLabelText('At home station by'), { target: { value: '00:30' } });
   expect(screen.getByLabelText(/The next day, Sat 16 Jan/)).toBeChecked();
   expect(screen.getByText('6 h 30 min including travel')).toBeVisible();
 });
