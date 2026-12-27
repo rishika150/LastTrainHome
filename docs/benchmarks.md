@@ -24,7 +24,7 @@ The first two compare one search for each station with one search for all of the
 | Java | OpenJDK 21.0.11, default garbage collector (G1) |
 | Engine | JMH 1.37, two separate JVMs for each result, 3 to 4 warm-up and 4 to 5 measured iterations of 1 to 2 s |
 | API | k6 2.4.0 on the same machine, PostgreSQL 17 in Docker, 1 GB heap |
-| Before | The engine of commit `0757e9f`, measured before anything was changed |
+| Before | The engine of commit `fb7615c`, measured before anything was changed |
 
 - Both versions ran the same benchmarks with the same settings and seeds. A ± is JMH's 99.9% confidence interval.
 - After the timings, only the estimate of a graph's memory was corrected, from 60 to 48 bytes for each event. It decides how many graphs the cache keeps, and does not affect a calculation.
