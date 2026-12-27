@@ -1,0 +1,360 @@
+{
+ "limited": false,
+ "levels": [
+  {
+   "users": 1,
+   "seconds": 30,
+   "answers": {
+    "ok": 205,
+    "busy": 0,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 2.7,
+   "requestsPerSecond": 6.8,
+   "actions": {
+    "create": {
+     "count": 10,
+     "p50": 4.9,
+     "p95": 21.6,
+     "p99": null,
+     "max": 34.8
+    },
+    "join": {
+     "count": 42,
+     "p50": 6.1,
+     "p95": 10.2,
+     "p99": null,
+     "max": 57.0
+    },
+    "read": {
+     "count": 36,
+     "p50": 6.1,
+     "p95": 8.0,
+     "p99": null,
+     "max": 11.5
+    },
+    "update": {
+     "count": 36,
+     "p50": 6.4,
+     "p95": 9.1,
+     "p99": null,
+     "max": 11.5
+    },
+    "plan_first": {
+     "count": 9,
+     "p50": 241.6,
+     "p95": 532.1,
+     "p99": null,
+     "max": 555.3
+    },
+    "plan_again": {
+     "count": 36,
+     "p50": 234.7,
+     "p95": 518.2,
+     "p99": null,
+     "max": 528.2
+    },
+    "plan_changed": {
+     "count": 28,
+     "p50": 224.4,
+     "p95": 505.6,
+     "p99": null,
+     "max": 524.5
+    },
+    "plan_too_long": {
+     "count": 8,
+     "p50": 700.7,
+     "p95": 712.3,
+     "p99": null,
+     "max": 713.0
+    }
+   }
+  },
+  {
+   "users": 2,
+   "seconds": 30,
+   "answers": {
+    "ok": 399,
+    "busy": 0,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 4.9,
+   "requestsPerSecond": 13.3,
+   "actions": {
+    "create": {
+     "count": 25,
+     "p50": 4.0,
+     "p95": 8.9,
+     "p99": null,
+     "max": 9.8
+    },
+    "join": {
+     "count": 106,
+     "p50": 4.5,
+     "p95": 8.7,
+     "p99": null,
+     "max": 11.1
+    },
+    "read": {
+     "count": 60,
+     "p50": 4.5,
+     "p95": 6.7,
+     "p99": null,
+     "max": 7.6
+    },
+    "update": {
+     "count": 60,
+     "p50": 4.7,
+     "p95": 6.2,
+     "p99": null,
+     "max": 6.5
+    },
+    "plan_first": {
+     "count": 23,
+     "p50": 246.8,
+     "p95": 553.4,
+     "p99": null,
+     "max": 579.4
+    },
+    "plan_again": {
+     "count": 65,
+     "p50": 354.6,
+     "p95": 577.8,
+     "p99": null,
+     "max": 592.7
+    },
+    "plan_changed": {
+     "count": 48,
+     "p50": 347.5,
+     "p95": 578.2,
+     "p99": null,
+     "max": 591.8
+    },
+    "plan_too_long": {
+     "count": 12,
+     "p50": 748.1,
+     "p95": 814.4,
+     "p99": null,
+     "max": 832.9
+    }
+   }
+  },
+  {
+   "users": 4,
+   "seconds": 30,
+   "answers": {
+    "ok": 752,
+    "busy": 0,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 8.7,
+   "requestsPerSecond": 25.1,
+   "actions": {
+    "create": {
+     "count": 45,
+     "p50": 3.2,
+     "p95": 7.9,
+     "p99": null,
+     "max": 8.3
+    },
+    "join": {
+     "count": 218,
+     "p50": 4.6,
+     "p95": 8.3,
+     "p99": null,
+     "max": 37.5
+    },
+    "read": {
+     "count": 114,
+     "p50": 4.1,
+     "p95": 7.5,
+     "p99": null,
+     "max": 20.2
+    },
+    "update": {
+     "count": 114,
+     "p50": 4.3,
+     "p95": 6.2,
+     "p99": null,
+     "max": 8.7
+    },
+    "plan_first": {
+     "count": 41,
+     "p50": 445.7,
+     "p95": 741.7,
+     "p99": null,
+     "max": 766.3
+    },
+    "plan_again": {
+     "count": 106,
+     "p50": 343.9,
+     "p95": 734.5,
+     "p99": null,
+     "max": 776.7
+    },
+    "plan_changed": {
+     "count": 92,
+     "p50": 406.9,
+     "p95": 745.2,
+     "p99": null,
+     "max": 764.2
+    },
+    "plan_too_long": {
+     "count": 22,
+     "p50": 1040.7,
+     "p95": 1119.7,
+     "p99": null,
+     "max": 1126.4
+    }
+   }
+  },
+  {
+   "users": 8,
+   "seconds": 30,
+   "answers": {
+    "ok": 1542,
+    "busy": 558,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 7.9,
+   "requestsPerSecond": 51.4,
+   "actions": {
+    "create": {
+     "count": 100,
+     "p50": 2.9,
+     "p95": 11.7,
+     "p99": null,
+     "max": 18.4
+    },
+    "join": {
+     "count": 466,
+     "p50": 4.4,
+     "p95": 9.0,
+     "p99": 18.0,
+     "max": 43.4
+    },
+    "read": {
+     "count": 370,
+     "p50": 3.8,
+     "p95": 7.7,
+     "p99": 14.2,
+     "max": 37.0
+    },
+    "update": {
+     "count": 370,
+     "p50": 3.9,
+     "p95": 7.8,
+     "p99": 15.7,
+     "max": 44.2
+    },
+    "plan_first": {
+     "count": 25,
+     "p50": 403.6,
+     "p95": 711.0,
+     "p99": null,
+     "max": 771.2
+    },
+    "plan_again": {
+     "count": 98,
+     "p50": 448.8,
+     "p95": 800.7,
+     "p99": null,
+     "max": 818.1
+    },
+    "plan_changed": {
+     "count": 82,
+     "p50": 480.8,
+     "p95": 781.3,
+     "p99": null,
+     "max": 846.2
+    },
+    "plan_too_long": {
+     "count": 31,
+     "p50": 692.4,
+     "p95": 1052.7,
+     "p99": null,
+     "max": 1068.8
+    }
+   }
+  },
+  {
+   "users": 16,
+   "seconds": 30,
+   "answers": {
+    "ok": 3187,
+    "busy": 1693,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 8.0,
+   "requestsPerSecond": 106.2,
+   "actions": {
+    "create": {
+     "count": 208,
+     "p50": 2.5,
+     "p95": 5.2,
+     "p99": null,
+     "max": 40.8
+    },
+    "join": {
+     "count": 1006,
+     "p50": 4.0,
+     "p95": 9.4,
+     "p99": 15.3,
+     "max": 22.9
+    },
+    "read": {
+     "count": 866,
+     "p50": 3.5,
+     "p95": 10.0,
+     "p99": 26.6,
+     "max": 42.5
+    },
+    "update": {
+     "count": 866,
+     "p50": 3.5,
+     "p95": 8.0,
+     "p99": 18.6,
+     "max": 42.6
+    },
+    "plan_first": {
+     "count": 21,
+     "p50": 390.7,
+     "p95": 772.7,
+     "p99": null,
+     "max": 850.4
+    },
+    "plan_again": {
+     "count": 140,
+     "p50": 475.8,
+     "p95": 743.1,
+     "p99": null,
+     "max": 829.2
+    },
+    "plan_changed": {
+     "count": 64,
+     "p50": 485.9,
+     "p95": 803.1,
+     "p99": null,
+     "max": 883.1
+    },
+    "plan_too_long": {
+     "count": 16,
+     "p50": 1064.8,
+     "p95": 1168.1,
+     "p99": null,
+     "max": 1205.1
+    }
+   }
+  }
+ ]
+}

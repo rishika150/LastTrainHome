@@ -7,6 +7,13 @@ cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME=last-train-home-e2e
 export DATABASE_PORT=5434 PORT=8190 MANAGEMENT_PORT=8191 WEB_PORT=5174
+# Otherwise the tests could talk to a program that was already there.
+for port in "$DATABASE_PORT" "$PORT" "$MANAGEMENT_PORT" "$WEB_PORT"; do
+  if nc -z localhost "$port" 2>/dev/null; then
+    echo "Port $port is already in use" >&2
+    exit 1
+  fi
+done
 DATABASE_PASSWORD=$(openssl rand -hex 16)
 export DATABASE_PASSWORD
 export API_URL=http://localhost:$PORT WEB_URL=http://localhost:$WEB_PORT

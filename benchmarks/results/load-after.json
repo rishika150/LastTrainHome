@@ -1,0 +1,360 @@
+{
+ "limited": false,
+ "levels": [
+  {
+   "users": 1,
+   "seconds": 30,
+   "answers": {
+    "ok": 4086,
+    "busy": 0,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 53.9,
+   "requestsPerSecond": 136.2,
+   "actions": {
+    "create": {
+     "count": 187,
+     "p50": 2.1,
+     "p95": 4.1,
+     "p99": null,
+     "max": 37.8
+    },
+    "join": {
+     "count": 910,
+     "p50": 3.1,
+     "p95": 5.6,
+     "p99": 7.6,
+     "max": 48.8
+    },
+    "read": {
+     "count": 686,
+     "p50": 2.7,
+     "p95": 4.5,
+     "p99": 5.8,
+     "max": 11.7
+    },
+    "update": {
+     "count": 686,
+     "p50": 3.0,
+     "p95": 5.0,
+     "p99": 6.0,
+     "max": 7.7
+    },
+    "plan_first": {
+     "count": 186,
+     "p50": 22.1,
+     "p95": 53.3,
+     "p99": null,
+     "max": 186.6
+    },
+    "plan_again": {
+     "count": 745,
+     "p50": 6.9,
+     "p95": 15.9,
+     "p99": 32.4,
+     "max": 46.0
+    },
+    "plan_changed": {
+     "count": 537,
+     "p50": 10.0,
+     "p95": 18.4,
+     "p99": 33.4,
+     "max": 66.8
+    },
+    "plan_too_long": {
+     "count": 149,
+     "p50": 20.0,
+     "p95": 67.7,
+     "p99": null,
+     "max": 164.1
+    }
+   }
+  },
+  {
+   "users": 2,
+   "seconds": 30,
+   "answers": {
+    "ok": 9442,
+    "busy": 0,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 124.2,
+   "requestsPerSecond": 314.7,
+   "actions": {
+    "create": {
+     "count": 407,
+     "p50": 1.5,
+     "p95": 2.9,
+     "p99": 4.1,
+     "max": 8.3
+    },
+    "join": {
+     "count": 1964,
+     "p50": 2.8,
+     "p95": 4.9,
+     "p99": 6.5,
+     "max": 8.8
+    },
+    "read": {
+     "count": 1672,
+     "p50": 2.3,
+     "p95": 4.3,
+     "p99": 5.7,
+     "max": 9.6
+    },
+    "update": {
+     "count": 1672,
+     "p50": 2.4,
+     "p95": 4.4,
+     "p99": 5.8,
+     "max": 7.8
+    },
+    "plan_first": {
+     "count": 405,
+     "p50": 17.9,
+     "p95": 44.1,
+     "p99": 56.8,
+     "max": 89.3
+    },
+    "plan_again": {
+     "count": 1650,
+     "p50": 6.7,
+     "p95": 21.4,
+     "p99": 39.6,
+     "max": 76.2
+    },
+    "plan_changed": {
+     "count": 1303,
+     "p50": 9.3,
+     "p95": 20.2,
+     "p99": 37.2,
+     "max": 59.2
+    },
+    "plan_too_long": {
+     "count": 369,
+     "p50": 14.0,
+     "p95": 37.8,
+     "p99": 52.1,
+     "max": 58.5
+    }
+   }
+  },
+  {
+   "users": 4,
+   "seconds": 30,
+   "answers": {
+    "ok": 16042,
+    "busy": 0,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 210.9,
+   "requestsPerSecond": 534.7,
+   "actions": {
+    "create": {
+     "count": 686,
+     "p50": 2.0,
+     "p95": 3.6,
+     "p99": 5.4,
+     "max": 8.5
+    },
+    "join": {
+     "count": 3284,
+     "p50": 3.9,
+     "p95": 6.4,
+     "p99": 7.9,
+     "max": 37.2
+    },
+    "read": {
+     "count": 2873,
+     "p50": 3.3,
+     "p95": 5.6,
+     "p99": 7.0,
+     "max": 36.2
+    },
+    "update": {
+     "count": 2873,
+     "p50": 3.4,
+     "p95": 5.5,
+     "p99": 7.2,
+     "max": 39.3
+    },
+    "plan_first": {
+     "count": 682,
+     "p50": 16.6,
+     "p95": 48.9,
+     "p99": 55.8,
+     "max": 79.8
+    },
+    "plan_again": {
+     "count": 2771,
+     "p50": 8.6,
+     "p95": 13.1,
+     "p99": 15.5,
+     "max": 54.6
+    },
+    "plan_changed": {
+     "count": 2214,
+     "p50": 10.6,
+     "p95": 18.1,
+     "p99": 23.5,
+     "max": 58.8
+    },
+    "plan_too_long": {
+     "count": 659,
+     "p50": 18.6,
+     "p95": 44.7,
+     "p99": 60.8,
+     "max": 117.4
+    }
+   }
+  },
+  {
+   "users": 8,
+   "seconds": 30,
+   "answers": {
+    "ok": 18085,
+    "busy": 341,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 232.5,
+   "requestsPerSecond": 602.8,
+   "actions": {
+    "create": {
+     "count": 804,
+     "p50": 2.3,
+     "p95": 4.6,
+     "p99": 10.5,
+     "max": 37.4
+    },
+    "join": {
+     "count": 3832,
+     "p50": 4.7,
+     "p95": 7.7,
+     "p99": 10.1,
+     "max": 42.9
+    },
+    "read": {
+     "count": 3237,
+     "p50": 4.1,
+     "p95": 6.8,
+     "p99": 8.5,
+     "max": 40.3
+    },
+    "update": {
+     "count": 3237,
+     "p50": 3.9,
+     "p95": 6.6,
+     "p99": 8.5,
+     "max": 40.2
+    },
+    "plan_first": {
+     "count": 748,
+     "p50": 24.4,
+     "p95": 61.5,
+     "p99": 88.1,
+     "max": 117.5
+    },
+    "plan_again": {
+     "count": 3144,
+     "p50": 10.5,
+     "p95": 16.6,
+     "p99": 29.9,
+     "max": 77.9
+    },
+    "plan_changed": {
+     "count": 2381,
+     "p50": 14.0,
+     "p95": 22.9,
+     "p99": 43.2,
+     "max": 73.2
+    },
+    "plan_too_long": {
+     "count": 702,
+     "p50": 25.1,
+     "p95": 62.3,
+     "p99": 79.0,
+     "max": 87.7
+    }
+   }
+  },
+  {
+   "users": 16,
+   "seconds": 30,
+   "answers": {
+    "ok": 22292,
+    "busy": 1185,
+    "rate_limited": 0,
+    "stale": 0,
+    "unexpected": 0
+   },
+   "plansPerSecond": 271.7,
+   "requestsPerSecond": 743.1,
+   "actions": {
+    "create": {
+     "count": 979,
+     "p50": 2.7,
+     "p95": 5.5,
+     "p99": 8.0,
+     "max": 21.8
+    },
+    "join": {
+     "count": 4698,
+     "p50": 5.6,
+     "p95": 9.5,
+     "p99": 13.1,
+     "max": 56.6
+    },
+    "read": {
+     "count": 4232,
+     "p50": 4.8,
+     "p95": 8.7,
+     "p99": 12.6,
+     "max": 49.2
+    },
+    "update": {
+     "count": 4232,
+     "p50": 4.7,
+     "p95": 8.4,
+     "p99": 11.2,
+     "max": 50.3
+    },
+    "plan_first": {
+     "count": 838,
+     "p50": 20.2,
+     "p95": 62.5,
+     "p99": 75.4,
+     "max": 126.4
+    },
+    "plan_again": {
+     "count": 3616,
+     "p50": 12.3,
+     "p95": 21.4,
+     "p99": 42.4,
+     "max": 87.4
+    },
+    "plan_changed": {
+     "count": 2831,
+     "p50": 14.6,
+     "p95": 26.4,
+     "p99": 50.6,
+     "max": 104.6
+    },
+    "plan_too_long": {
+     "count": 866,
+     "p50": 31.5,
+     "p95": 88.4,
+     "p99": 122.7,
+     "max": 163.7
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,118 @@
+benchmark,stations,shape,people,maxChanges,scenario,threads,callers,mode,score,error,unit,allocated_bytes,p50,p95,p99,iterations
+ImportBenchmark.readAndValidate,50,,,,,,1,avgt,32.99,0.712,ms/op,107845707,,,,32.73 32.41 33.52 32.64 32.98 | 33.97 32.72 33.14 32.63 33.12
+ImportBenchmark.readAndValidate,150,,,,,,1,avgt,84.95,3.17,ms/op,277841050,,,,82.69 83.36 82.33 83.94 82.77 | 86.75 87.55 86.69 86.35 87.04
+ImportBenchmark.readAndValidate,300,,,,,,1,avgt,121.4,1.37,ms/op,412783508,,,,120.5 120.9 121.3 119.9 121.7 | 121.8 120.7 122.5 122.8 121.6
+ImportBenchmark.readAndValidate,500,,,,,,1,avgt,232,3.5,ms/op,747590629,,,,230.5 230.7 229.4 231.1 229.4 | 231.7 236.4 232 233.5 234.9
+RoutingBenchmark.buildGraph,50,,,,,,1,avgt,22659.0,733,us/op,41436723,,,,2.329e+04 2.29e+04 2.324e+04 2.285e+04 2.309e+04 | 2.211e+04 2.269e+04 2.216e+04 2.213e+04 2.213e+04
+RoutingBenchmark.buildGraph,150,,,,,,1,avgt,68541.6,1.67e+03,us/op,102629168,,,,6.695e+04 6.995e+04 6.845e+04 6.751e+04 6.774e+04 | 6.916e+04 7.025e+04 6.814e+04 6.944e+04 6.783e+04
+RoutingBenchmark.buildGraph,300,,,,,,1,avgt,113614.4,4.25e+03,us/op,156951990,,,,1.148e+05 1.178e+05 1.152e+05 1.182e+05 1.122e+05 | 1.136e+05 1.117e+05 1.108e+05 1.11e+05 1.108e+05
+RoutingBenchmark.buildGraph,500,,,,,,1,avgt,252195.6,5.05e+03,us/op,284599864,,,,2.477e+05 2.509e+05 2.541e+05 2.556e+05 2.479e+05 | 2.51e+05 2.586e+05 2.523e+05 2.507e+05 2.531e+05
+RoutingBenchmark.buildJourney,50,,,,,,1,avgt,0.04363,0.000537,us/op,353,,,,0.0438 0.04344 0.04328 0.04413 0.04363 | 0.04413 0.04323 0.04385 0.04314 0.04365
+RoutingBenchmark.buildJourney,150,,,,,,1,avgt,0.07632,0.00817,us/op,515,,,,0.07116 0.07098 0.07125 0.07092 0.07166 | 0.0813 0.08156 0.0817 0.08154 0.0811
+RoutingBenchmark.buildJourney,300,,,,,,1,avgt,0.1155,0.00919,us/op,696,,,,0.1095 0.1093 0.1097 0.1106 0.1099 | 0.1211 0.1207 0.1215 0.1219 0.1212
+RoutingBenchmark.buildJourney,500,,,,,,1,avgt,0.1186,0.000931,us/op,685,,,,0.118 0.1185 0.1189 0.119 0.1183 | 0.1185 0.119 0.1187 0.1196 0.1174
+RoutingBenchmark.forwardSearch,50,,,,,,1,avgt,27.97,1.86,us/op,717461,,,,25.42 28.86 29.32 26.92 27.65 | 27.24 29.42 28.67 28.29 27.87
+RoutingBenchmark.forwardSearch,150,,,,,,1,avgt,466.6,9.02,us/op,1903177,,,,472.5 462.5 474 463.7 460.4 | 466.3 459.5 477 464 465.9
+RoutingBenchmark.forwardSearch,300,,,,,,1,avgt,1158.4,30.6,us/op,3065553,,,,1142 1143 1156 1152 1151 | 1147 1161 1162 1159 1212
+RoutingBenchmark.forwardSearch,500,,,,,,1,avgt,4207.1,188,us/op,5587057,,,,4123 4075 4076 4103 4076 | 4321 4308 4298 4348 4342
+RoutingBenchmark.missedConnection,50,,,,,,1,avgt,9.721,0.0856,us/op,703456,,,,9.819 9.675 9.7 9.664 9.669 | 9.792 9.781 9.7 9.681 9.735
+RoutingBenchmark.missedConnection,150,,,,,,1,avgt,26.72,0.406,us/op,1851464,,,,26.45 27.17 26.55 26.46 26.42 | 26.71 27.11 26.87 26.64 26.81
+RoutingBenchmark.missedConnection,300,,,,,,1,avgt,46.04,0.715,us/op,2938688,,,,46.73 46.36 45.98 45.67 45.65 | 45.83 46.9 45.58 46.1 45.66
+RoutingBenchmark.missedConnection,500,,,,,,1,avgt,77.79,1.01,us/op,5316769,,,,79.19 78.11 77.3 77.48 77.79 | 77.58 77.84 77.25 76.89 78.49
+RoutingBenchmark.reverseSearch,50,,,,,,1,avgt,142.6,6.91,us/op,718602,,,,146.5 141.3 141.6 145.2 149.4 | 148.3 141.5 138 138.7 135.8
+RoutingBenchmark.reverseSearch,150,,,,,,1,avgt,1380.6,44,us/op,1910913,,,,1423 1399 1400 1410 1399 | 1374 1352 1351 1357 1341
+RoutingBenchmark.reverseSearch,300,,,,,,1,avgt,2654.2,113,us/op,3097591,,,,2649 2583 2569 2572 2574 | 2771 2706 2723 2694 2700
+RoutingBenchmark.reverseSearch,500,,,,,,1,avgt,8266.3,97,us/op,5595716,,,,8215 8238 8219 8366 8380 | 8223 8242 8223 8321 8235
+PlanBenchmark.plan,50,DENSE,2,2,EVENING,,1,avgt,14.35,0.166,ms/op,27825318,,,,14.34 14.49 14.39 14.47 14.33 | 14.26 14.21 14.26 14.24 14.51
+PlanBenchmark.plan,150,DENSE,2,2,EVENING,,1,avgt,42.53,1.35,ms/op,75208796,,,,41.94 41.37 41.73 41.51 42.16 | 43.76 43.66 43.23 42.87 43.02
+PlanBenchmark.plan,300,DENSE,2,2,EVENING,,1,avgt,73.28,1.13,ms/op,113177461,,,,73.51 72.62 72.47 74.96 72.98 | 72.95 74.12 73.02 73.07 73.07
+PlanBenchmark.plan,500,DENSE,2,2,EVENING,,1,avgt,158,11,ms/op,206700872,,,,164.9 163.6 165.1 164.6 165.9 | 151.4 150.1 152.2 151 151.1
+PlanBenchmark.plan,50,DENSE,2,2,TOO_LONG,,1,avgt,16.02,0.102,ms/op,33379348,,,,16.15 16 15.96 16.11 15.95 | 16.02 16.03 15.94 16.01 16.02
+PlanBenchmark.plan,150,DENSE,2,2,TOO_LONG,,1,avgt,51.76,0.693,ms/op,88226352,,,,51.71 52.51 52.1 51.84 52.11 | 51.59 50.99 52.05 51.23 51.45
+PlanBenchmark.plan,300,DENSE,2,2,TOO_LONG,,1,avgt,100.8,1.34,ms/op,138306902,,,,100.7 99.77 101.6 99.91 101.7 | 99.12 101.1 101 100.9 101.7
+PlanBenchmark.plan,500,DENSE,2,2,TOO_LONG,,1,avgt,242.2,1.61,ms/op,248487864,,,,243 242.4 242.4 241.8 239.9 | 243.4 243.2 242.3 241.2 242.9
+PlanBenchmark.plan,50,DENSE,4,2,EVENING,,1,avgt,14.77,0.115,ms/op,31053949,,,,14.78 14.71 14.81 14.71 14.81 | 14.88 14.78 14.65 14.88 14.72
+PlanBenchmark.plan,150,DENSE,4,2,EVENING,,1,avgt,45.09,0.605,ms/op,87527888,,,,45.39 45.31 45.16 45.65 45.11 | 45.04 45.18 44.3 45.24 44.52
+PlanBenchmark.plan,300,DENSE,4,2,EVENING,,1,avgt,78.11,2.41,ms/op,134938782,,,,78.83 80.71 79.34 80.26 77.96 | 76.47 76.55 76.74 77.56 76.68
+PlanBenchmark.plan,500,DENSE,4,2,EVENING,,1,avgt,181.9,2.65,ms/op,255502052,,,,184.5 182.5 184.3 181.8 182.6 | 180.2 180.3 182.5 179 181.7
+PlanBenchmark.plan,50,DENSE,4,2,TOO_LONG,,1,avgt,17.96,0.254,ms/op,41379316,,,,18.21 18.01 18.14 17.98 18.1 | 17.76 17.96 17.75 17.91 17.74
+PlanBenchmark.plan,150,DENSE,4,2,TOO_LONG,,1,avgt,62.89,1.16,ms/op,104981202,,,,62.04 62.71 62.05 62.38 61.87 | 63.21 63.8 63.49 63.76 63.62
+PlanBenchmark.plan,300,DENSE,4,2,TOO_LONG,,1,avgt,122.2,6.83,ms/op,173591406,,,,127.3 125.7 126.8 125.8 126.4 | 117.1 118.9 117.9 118.4 117.4
+PlanBenchmark.plan,500,DENSE,4,2,TOO_LONG,,1,avgt,302.3,3.55,ms/op,295348168,,,,304.6 301 305.3 300.4 302.3 | 301 301.8 299.8 306.5 300
+PlanBenchmark.plan,50,DENSE,8,2,EVENING,,1,avgt,16.07,0.194,ms/op,38037449,,,,16.06 15.97 15.89 15.97 15.97 | 16.14 16.25 16.12 16.03 16.28
+PlanBenchmark.plan,150,DENSE,8,2,EVENING,,1,avgt,52.3,1.59,ms/op,111087733,,,,52.63 53.64 53.03 52.84 53.33 | 51.08 50.74 52.84 50.97 51.87
+PlanBenchmark.plan,300,DENSE,8,2,EVENING,,1,avgt,88.42,1.62,ms/op,175976087,,,,87.5 87.47 88.13 86.89 87.59 | 88.86 89.29 89.46 88.79 90.22
+PlanBenchmark.plan,500,DENSE,8,2,EVENING,,1,avgt,222.6,9.62,ms/op,355080114,,,,230 228.8 226.9 229.2 228 | 216.7 217.1 215.4 217.7 216.3
+PlanBenchmark.plan,50,DENSE,8,2,TOO_LONG,,1,avgt,21.12,1.37,ms/op,50518839,,,,21.38 20.41 20.57 20.53 20.57 | 20.92 21.09 21.06 21.16 23.54
+PlanBenchmark.plan,150,DENSE,8,2,TOO_LONG,,1,avgt,80.43,4.14,ms/op,137950019,,,,87.76 78.93 77.5 80.38 80.16 | 80.62 79.04 79.68 80.36 79.88
+PlanBenchmark.plan,300,DENSE,8,2,TOO_LONG,,1,avgt,166,12.7,ms/op,219994774,,,,160.8 161.9 162 157.4 156.2 | 185 171.3 167.4 169.3 168.1
+PlanBenchmark.plan,500,DENSE,8,2,TOO_LONG,,1,avgt,463.4,18.2,ms/op,398932964,,,,479.2 460.8 476.6 469.3 480.6 | 449 451.8 456.2 452.9 457.4
+CacheBenchmark.afterOneChange,300,,2,,EVENING,,1,avgt,2457.5,42,us/op,17916317,,,,2454 2479 2452 2466 2449 | 2434 2481 2435 2511 2414
+CacheBenchmark.afterOneChange,300,,2,,TOO_LONG,,1,avgt,14199.6,178,us/op,30488796,,,,1.417e+04 1.439e+04 1.424e+04 1.409e+04 1.432e+04 | 1.418e+04 1.434e+04 1.415e+04 1.406e+04 1.406e+04
+CacheBenchmark.afterOneChange,300,,4,,EVENING,,1,avgt,2772.3,219,us/op,28482042,,,,2883 2878 2967 2884 2919 | 2670 2618 2666 2633 2605
+CacheBenchmark.afterOneChange,300,,4,,TOO_LONG,,1,avgt,18188.7,334,us/op,39851098,,,,1.817e+04 1.801e+04 1.865e+04 1.802e+04 1.811e+04 | 1.831e+04 1.805e+04 1.848e+04 1.807e+04 1.803e+04
+CacheBenchmark.afterOneChange,300,,8,,EVENING,,1,avgt,3565.1,75.5,us/op,49674685,,,,3589 3512 3674 3569 3561 | 3557 3523 3497 3584 3587
+CacheBenchmark.afterOneChange,300,,8,,TOO_LONG,,1,avgt,12003.5,529,us/op,31715329,,,,1.219e+04 1.214e+04 1.226e+04 1.272e+04 1.213e+04 | 1.177e+04 1.179e+04 1.163e+04 1.178e+04 1.161e+04
+CacheBenchmark.emptyCache,300,,2,,EVENING,,1,avgt,75091.4,1.37e+03,us/op,115890827,,,,7.505e+04 7.373e+04 7.535e+04 7.621e+04 7.406e+04 | 7.581e+04 7.54e+04 7.461e+04 7.639e+04 7.432e+04
+CacheBenchmark.emptyCache,300,,2,,TOO_LONG,,1,avgt,119626.4,2.03e+03,us/op,151561373,,,,1.19e+05 1.19e+05 1.214e+05 1.212e+05 1.2e+05 | 1.188e+05 1.203e+05 1.208e+05 1.184e+05 1.173e+05
+CacheBenchmark.emptyCache,300,,4,,EVENING,,1,avgt,79316.1,2.89e+03,us/op,134088236,,,,8.048e+04 8.196e+04 8.145e+04 8.093e+04 8.01e+04 | 7.818e+04 7.78e+04 7.838e+04 7.624e+04 7.764e+04
+CacheBenchmark.emptyCache,300,,4,,TOO_LONG,,1,avgt,141260.6,2.78e+03,us/op,183822762,,,,1.428e+05 1.407e+05 1.428e+05 1.405e+05 1.397e+05 | 1.401e+05 1.454e+05 1.4e+05 1.399e+05 1.408e+05
+CacheBenchmark.emptyCache,300,,8,,EVENING,,1,avgt,96324.5,2.22e+03,us/op,170570540,,,,9.72e+04 9.977e+04 9.637e+04 9.684e+04 9.642e+04 | 9.532e+04 9.605e+04 9.56e+04 9.529e+04 9.438e+04
+CacheBenchmark.emptyCache,300,,8,,TOO_LONG,,1,avgt,162958.2,2.5e+03,us/op,206156438,,,,1.66e+05 1.649e+05 1.627e+05 1.616e+05 1.632e+05 | 1.626e+05 1.631e+05 1.626e+05 1.598e+05 1.63e+05
+CacheBenchmark.everythingCached,300,,2,,EVENING,,1,avgt,399.9,6.84,us/op,14122362,,,,398.6 398.7 398.6 398.7 411.6 | 400.6 398 396.3 395.7 402.2
+CacheBenchmark.everythingCached,300,,2,,TOO_LONG,,1,avgt,1497.6,18.7,us/op,7720120,,,,1489 1503 1485 1505 1510 | 1521 1484 1489 1501 1489
+CacheBenchmark.everythingCached,300,,4,,EVENING,,1,avgt,715.7,14.6,us/op,24686388,,,,732.7 710 708.3 708.4 713.1 | 734.3 712.3 716.1 710.1 711.9
+CacheBenchmark.everythingCached,300,,4,,TOO_LONG,,1,avgt,3254.8,78.1,us/op,13287923,,,,3257 3244 3235 3265 3253 | 3392 3247 3240 3209 3208
+CacheBenchmark.everythingCached,300,,8,,EVENING,,1,avgt,1480.3,24.9,us/op,45880831,,,,1459 1487 1495 1461 1494 | 1462 1509 1482 1472 1482
+CacheBenchmark.everythingCached,300,,8,,TOO_LONG,,1,avgt,5682.6,77.7,us/op,20328198,,,,5637 5643 5673 5602 5663 | 5692 5708 5741 5778 5690
+CacheBenchmark.graphCached,300,,2,,EVENING,,1,avgt,7646.6,63.9,us/op,21767875,,,,7571 7650 7721 7690 7648 | 7641 7618 7675 7641 7611
+CacheBenchmark.graphCached,300,,2,,TOO_LONG,,1,avgt,52044.1,632,us/op,57440903,,,,5.183e+04 5.184e+04 5.246e+04 5.262e+04 5.145e+04 | 5.187e+04 5.21e+04 5.267e+04 5.199e+04 5.16e+04
+CacheBenchmark.graphCached,300,,4,,EVENING,,1,avgt,12939.5,399,us/op,39965551,,,,1.307e+04 1.307e+04 1.313e+04 1.344e+04 1.306e+04 | 1.263e+04 1.267e+04 1.276e+04 1.292e+04 1.265e+04
+CacheBenchmark.graphCached,300,,4,,TOO_LONG,,1,avgt,69230.2,785,us/op,89703330,,,,6.894e+04 6.871e+04 6.875e+04 7e+04 6.899e+04 | 6.907e+04 6.9e+04 6.968e+04 7.016e+04 6.901e+04
+CacheBenchmark.graphCached,300,,8,,EVENING,,1,avgt,29363.5,376,us/op,76448166,,,,2.92e+04 2.922e+04 2.939e+04 2.968e+04 2.926e+04 | 2.913e+04 2.936e+04 2.971e+04 2.968e+04 2.901e+04
+CacheBenchmark.graphCached,300,,8,,TOO_LONG,,1,avgt,93238.5,1.22e+03,us/op,112037271,,,,9.31e+04 9.297e+04 9.321e+04 9.5e+04 9.253e+04 | 9.307e+04 9.277e+04 9.362e+04 9.398e+04 9.213e+04
+SearchStrategyBenchmark.oneSearchForAllStations,50,,2,,,,1,avgt,0.2439,0.00585,ms/op,2871756,,,,0.2428 0.2394 0.2512 0.2379 0.241 | 0.2451 0.2446 0.2449 0.2455 0.2469
+SearchStrategyBenchmark.oneSearchForAllStations,150,,2,,,,1,avgt,1.314,0.152,ms/op,7629272,,,,1.191 1.246 1.235 1.217 1.216 | 1.432 1.409 1.39 1.429 1.374
+SearchStrategyBenchmark.oneSearchForAllStations,300,,2,,,,1,avgt,7.124,0.0749,ms/op,12328857,,,,7.074 7.046 7.173 7.085 7.144 | 7.163 7.177 7.116 7.18 7.085
+SearchStrategyBenchmark.oneSearchForAllStations,500,,2,,,,1,avgt,26.27,0.333,ms/op,22313538,,,,26.12 26.21 26.69 26.08 26.49 | 26.13 26.26 26.01 26.52 26.2
+SearchStrategyBenchmark.oneSearchForAllStations,50,,4,,,,1,avgt,0.6097,0.0498,ms/op,5743962,,,,0.5831 0.5751 0.5769 0.5796 0.5829 | 0.6218 0.6382 0.6544 0.6455 0.6398
+SearchStrategyBenchmark.oneSearchForAllStations,150,,4,,,,1,avgt,8.48,0.0613,ms/op,15249493,,,,8.435 8.543 8.514 8.46 8.535 | 8.472 8.475 8.474 8.477 8.416
+SearchStrategyBenchmark.oneSearchForAllStations,300,,4,,,,1,avgt,12.09,0.171,ms/op,24645674,,,,12.09 11.93 12.01 11.92 12.04 | 12.26 12.2 12.12 12.11 12.19
+SearchStrategyBenchmark.oneSearchForAllStations,500,,4,,,,1,avgt,51.44,2.14,ms/op,44755431,,,,50.34 50.09 50.68 49.85 50.14 | 52.47 54.08 52.11 52.51 52.18
+SearchStrategyBenchmark.oneSearchForAllStations,50,,8,,,,1,avgt,1.584,0.0738,ms/op,11488501,,,,1.578 1.524 1.553 1.541 1.516 | 1.625 1.613 1.633 1.606 1.655
+SearchStrategyBenchmark.oneSearchForAllStations,150,,8,,,,1,avgt,14.6,0.525,ms/op,30512634,,,,14.84 14.94 14.93 15 14.89 | 14.3 14.23 14.27 14.33 14.21
+SearchStrategyBenchmark.oneSearchForAllStations,300,,8,,,,1,avgt,29.11,1.61,ms/op,49305013,,,,28.1 28.18 28.15 27.95 28.17 | 30.18 30.32 29.92 30.22 29.95
+SearchStrategyBenchmark.oneSearchForAllStations,500,,8,,,,1,avgt,103.4,4.71,ms/op,89461833,,,,99.92 99.77 101.4 100.4 101.1 | 106.7 105.5 106.8 106.8 105.8
+SearchStrategyBenchmark.oneSearchForEachStation,50,,2,,,,1,avgt,3.897,0.0255,ms/op,190917,,,,3.902 3.914 3.903 3.883 3.884 | 3.887 3.91 3.878 3.884 3.929
+SearchStrategyBenchmark.oneSearchForEachStation,150,,2,,,,1,avgt,60.12,0.76,ms/op,498554,,,,60.51 60.82 60.2 60.67 60.35 | 60.09 59.24 59.94 59.48 59.93
+SearchStrategyBenchmark.oneSearchForEachStation,300,,2,,,,1,avgt,355.5,4.26,ms/op,1051332,,,,351.3 354.9 355.9 353.3 352.6 | 359.8 355.2 356.4 355.4 360
+SearchStrategyBenchmark.oneSearchForEachStation,500,,2,,,,1,avgt,1676.6,28.7,ms/op,1668204,,,,1696 1693 1690 1696 1697 | 1653 1667 1658 1658 1659
+SearchStrategyBenchmark.oneSearchForEachStation,50,,4,,,,1,avgt,13.44,0.126,ms/op,393222,,,,13.36 13.4 13.32 13.49 13.42 | 13.61 13.42 13.52 13.48 13.43
+SearchStrategyBenchmark.oneSearchForEachStation,150,,4,,,,1,avgt,164.8,74.8,ms/op,1010322,,,,118 117.5 117.4 118.9 117.8 | 212.2 210.2 210.6 213 212.7
+SearchStrategyBenchmark.oneSearchForEachStation,300,,4,,,,1,avgt,509,6.86,ms/op,2233618,,,,507.2 508.2 503.7 501 509.3 | 514 513.5 508.2 515.6 509.2
+SearchStrategyBenchmark.oneSearchForEachStation,500,,4,,,,1,avgt,3650.4,52.5,ms/op,3759534,,,,3667 3705 3673 3688 3654 | 3627 3597 3616 3660 3618
+SearchStrategyBenchmark.oneSearchForEachStation,50,,8,,,,1,avgt,27.36,0.228,ms/op,782531,,,,27.41 27.52 27.48 27.31 27.47 | 27.23 27.17 27.09 27.43 27.49
+SearchStrategyBenchmark.oneSearchForEachStation,150,,8,,,,1,avgt,309.1,156,ms/op,2810867,,,,211.4 213.1 210.7 211 211.2 | 405 402 407.8 412.6 406
+SearchStrategyBenchmark.oneSearchForEachStation,300,,8,,,,1,avgt,1154.3,9.43,ms/op,4498300,,,,1159 1150 1162 1161 1155 | 1150 1150 1145 1162 1149
+SearchStrategyBenchmark.oneSearchForEachStation,500,,8,,,,1,avgt,7259.3,101,ms/op,7120926,,,,7316 7290 7338 7315 7347 | 7184 7207 7197 7197 7203
+PlanBenchmark.plan,300,DENSE,4,1,EVENING,,1,avgt,77.6,1.06,ms/op,125362454,,,,77.23 78.41 76.91 78 76.67 | 78.22 77.41 77.89 78.53 76.74
+PlanBenchmark.plan,300,DENSE,4,3,EVENING,,1,avgt,74.33,1.95,ms/op,138916566,,,,75.01 73.33 72.91 77.1 75.53 | 74.38 73.04 73.82 74.45 73.74
+PlanBenchmark.plan,300,DENSE,4,2,OVERNIGHT,,1,avgt,74.15,1.87,ms/op,129666553,,,,72.31 74.09 73.48 72.91 73.7 | 74.18 75.11 74.04 75 76.7
+PlanBenchmark.plan,300,SPARSE,4,2,EVENING,,1,avgt,78.35,2.05,ms/op,125090173,,,,79.66 79.54 78.5 80.08 79.82 | 76.61 78.12 76.99 77.21 76.93
+PlanBenchmark.plan,300,SPARSE,4,2,TOO_LONG,,1,avgt,125.5,4.45,ms/op,164924323,,,,128.5 126.9 126.6 129.5 128.8 | 124 122.4 122.6 121.5 124.1
+ParallelSearchBenchmark.searchForGroup,300,,2,,,0,1,sample,7.135,0.0197,ms/op,12329089,7.086,7.455,7.86,
+ParallelSearchBenchmark.searchForGroup,300,,2,,,2,1,sample,5.728,0.012,ms/op,12329474,5.693,5.964,6.324,
+ParallelSearchBenchmark.searchForGroup,300,,2,,,4,1,sample,4.555,0.013,ms/op,12329493,4.506,4.997,5.251,
+ParallelSearchBenchmark.searchForGroup,300,,2,,,8,1,sample,4.58,0.012,ms/op,12329488,4.53,5.046,5.349,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,0,1,sample,29.49,0.131,ms/op,49305819,29.75,30.61,33.54,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,2,1,sample,16.59,0.0676,ms/op,49306921,16.45,17.15,18.75,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,4,1,sample,11.16,0.0476,ms/op,49306567,11.03,12.29,13.14,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,8,1,sample,9.295,0.0407,ms/op,49306658,9.306,9.952,10.63,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,0,4,sample,37.28,0.139,ms/op,49305590,36.83,39.52,41.54,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,2,4,sample,61.46,0.141,ms/op,49307471,61.28,63.31,67.12,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,4,4,sample,36.68,0.0973,ms/op,49306801,36.63,38.14,41.42,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,8,4,sample,22.74,0.131,ms/op,49306660,22.58,25.72,30.28,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,0,8,sample,46.49,0.171,ms/op,49305722,46.14,51.12,57.63,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,2,8,sample,125.2,0.185,ms/op,49308082,124.8,129.7,131.3,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,4,8,sample,73.56,0.149,ms/op,49307276,73.27,76.68,83.05,
+ParallelSearchBenchmark.searchForGroup,300,,8,,,8,8,sample,46.49,0.174,ms/op,49306861,46.2,50.33,59.51,

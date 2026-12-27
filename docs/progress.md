@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** Stage 5 is complete. Stage 6 has not started.
+**Current state:** Stage 6 is complete. Stage 7 has not started.
 
 | Stage | Status |
 |---|---|
@@ -15,7 +15,36 @@
 | 3 · Group optimiser | Complete, 27 December 2026 |
 | 4 · Backend | Complete, 27 December 2026 |
 | 5 · Frontend | Complete, 27 December 2026 |
-| 6 and 7 | Not started |
+| 6 · Performance | Complete, 27 December 2026 |
+| 7 · Release | Not started |
+
+## Stage 6 evidence
+
+Planning was measured, made faster and measured again. [benchmarks.md](benchmarks.md) has the method, all results and what did not help.
+
+| 300 stations | Before | After |
+|---|---|---|
+| Plan for eight, without a cache | 447 ms | 88 ms |
+| Plan for eight with suggestions, without a cache | 1,345 ms | 166 ms |
+| Plans per second through the API, four users | 8.7 | 211 |
+| p95 of a repeated plan, four users | 735 ms | 13 ms |
+
+- Searches end once every station is found, and use a queue of packed numbers.
+- Graphs leave out trains that nobody can use.
+- A limited cache keeps graphs and searches, and belongs to one timetable.
+- Searches stay sequential, because a pool of threads gained nothing once several plans ran together.
+
+364 backend tests, 48 frontend tests and 28 browser tests passed. New tests compare the router with a separate search for every station on networks of 50 stations, and plans with and without the cache. The comparison with trying every journey, on 600 random networks, is unchanged.
+
+One-off checks, not kept in the project:
+
+- The tests failed for each of ten deliberate faults, such as a cache key without the buffer or a search that ends one station early.
+- Four tests that pause a plan at the moment it takes its timetable had to pause it at a new place. What they check did not change.
+
+Current limits:
+
+- Everything was measured on one laptop with synthetic timetables.
+- The first plan for a date and buffer waits for its graph.
 
 ## Stage 5 evidence
 
@@ -59,7 +88,6 @@ Current limits:
 
 - A lost cookie cannot be replaced, because there are no accounts.
 - Rate limits are counted separately by each copy of the application.
-- Each plan builds its own graph until Stage 6.
 
 ## Stage 3 evidence
 
@@ -254,10 +282,6 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 - When no station qualifies, the verifier suggests up to two changes: the smallest that works for each person and each end of their window. It does not list +5 and +10 for the same deadline. Confirm this rule before Stage 3.
 - Delhi data stays disabled. See [data-status.md](data-status.md).
 
-## Later tasks
-
-- **Stage 6:** measure planning time properly, including suggestions for large groups.
-
 ## Next action
 
-Stage 6: quality and performance.
+Stage 7: release.
