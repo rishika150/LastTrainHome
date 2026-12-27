@@ -1,23 +1,21 @@
 package com.lasttrainhome.planning;
 
 import com.lasttrainhome.planning.MeetingResult.Outcome;
-import com.lasttrainhome.routing.DirectRouter;
-import com.lasttrainhome.routing.Journey;
+import com.lasttrainhome.routing.GraphRouter;
+import com.lasttrainhome.routing.JourneySearch;
 import com.lasttrainhome.transit.Station;
 import com.lasttrainhome.transit.Timetable;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /** Finds stations where everyone can meet for long enough and still get home. */
 public final class MeetingPlanner {
 
-    private static final Comparator<Meeting> LONGEST_FIRST =
-            Comparator.comparingInt(Meeting::durationSeconds).reversed()
-                    .thenComparing(meeting -> meeting.station().id());
+    private static final Comparator<Overlap> LONGEST_FIRST =
+            Comparator.comparingInt((Overlap overlap) -> overlap.end() - overlap.start()).reversed()
+                    .thenComparing(overlap -> overlap.station().id());
 
     private final Timetable timetable;
 
@@ -25,31 +23,39 @@ public final class MeetingPlanner {
         this.timetable = timetable;
     }
 
-    /** Finds every station that meets the minimum on the travel date, longest meeting first. */
-    public MeetingResult findMeetings(LocalDate travelDate, List<Participant> participants, int minimumSeconds) {
+    /**
+     * Finds every station that meets the minimum on the travel date, longest meeting first. The
+     * group's buffer is extra time allowed for each change of train.
+     */
+    public MeetingResult findMeetings(
+            LocalDate travelDate, List<Participant> participants, int minimumSeconds, int bufferSeconds) {
         if (participants.isEmpty() || minimumSeconds <= 0) {
             throw new IllegalArgumentException("A meeting needs participants and a positive minimum duration");
         }
         if (!timetable.covers(travelDate)) {
             return new MeetingResult(Outcome.DATE_NOT_COVERED, List.of(), false);
         }
-        DirectRouter router = new DirectRouter(timetable, travelDate);
-        // Two searches per person cover every station, so none are repeated in the loop below.
-        List<Reach> reaches = participants.stream()
-                .map(person -> new Reach(person,
-                        router.earliestArrivals(person.originId(), person.availableFrom()),
-                        router.latestDepartures(person.homeId(), person.homeBy())))
-                .toList();
+        GraphRouter router = new GraphRouter(timetable, travelDate, bufferSeconds);
+        // Two searches per person cover every station, so none are repeated for each station below.
+        List<Searches> searches = participants.stream().map(person -> search(router, person)).toList();
 
+        // Journeys are built after ranking, so stations that do not qualify cost nothing more.
         List<Meeting> meetings = timetable.stations().stream()
-                .map(station -> meetingAt(station, reaches))
+                .map(station -> overlapAt(station, searches))
                 .flatMap(Optional::stream)
-                .filter(meeting -> meeting.durationSeconds() >= minimumSeconds)
+                .filter(overlap -> overlap.end() - overlap.start() >= minimumSeconds)
                 .sorted(LONGEST_FIRST)
+                .map(overlap -> meeting(overlap, searches))
                 .toList();
         boolean complete = participants.stream()
                 .allMatch(person -> timetable.coversWindow(travelDate, person.availableFrom(), person.homeBy()));
         return new MeetingResult(outcome(travelDate, meetings), meetings, complete);
+    }
+
+    private static Searches search(GraphRouter router, Participant person) {
+        return new Searches(person,
+                router.earliestArrivals(person.originId(), person.availableFrom(), person.homeBy(), person.maxChanges()),
+                router.latestDepartures(person.homeId(), person.availableFrom(), person.homeBy(), person.maxChanges()));
     }
 
     private Outcome outcome(LocalDate travelDate, List<Meeting> meetings) {
@@ -61,24 +67,33 @@ public final class MeetingPlanner {
     }
 
     /** Empty when someone cannot reach the station or cannot get home from it. */
-    private Optional<Meeting> meetingAt(Station station, List<Reach> reaches) {
+    private static Optional<Overlap> overlapAt(Station station, List<Searches> searches) {
         int start = Integer.MIN_VALUE;
         int end = Integer.MAX_VALUE;
-        List<Itinerary> itineraries = new ArrayList<>();
-        for (Reach reach : reaches) {
-            Journey outbound = reach.outbound().get(station.id());
-            Journey homeward = reach.homeward().get(station.id());
-            if (outbound == null || homeward == null) {
+        for (Searches search : searches) {
+            if (!search.outbound().reaches(station.id()) || !search.homeward().reaches(station.id())) {
                 return Optional.empty();
             }
-            start = Math.max(start, outbound.arrival());
-            end = Math.min(end, homeward.departure());
-            itineraries.add(new Itinerary(reach.participant(), outbound, homeward));
+            start = Math.max(start, search.outbound().time(station.id()));
+            end = Math.min(end, search.homeward().time(station.id()));
         }
-        return Optional.of(new Meeting(station, start, end, itineraries));
+        return Optional.of(new Overlap(station, start, end));
     }
 
-    /** One person's best journey to and from each station. */
-    private record Reach(Participant participant, Map<String, Journey> outbound, Map<String, Journey> homeward) {
+    private static Meeting meeting(Overlap overlap, List<Searches> searches) {
+        String stationId = overlap.station().id();
+        List<Itinerary> itineraries = searches.stream()
+                .map(search -> new Itinerary(search.participant(),
+                        search.outbound().journey(stationId), search.homeward().journey(stationId)))
+                .toList();
+        return new Meeting(overlap.station(), overlap.start(), overlap.end(), itineraries);
+    }
+
+    /** One person's best journeys to and from every station. */
+    private record Searches(Participant participant, JourneySearch outbound, JourneySearch homeward) {
+    }
+
+    /** The time everyone can spend at a station, which is negative when their visits do not meet. */
+    private record Overlap(Station station, int start, int end) {
     }
 }

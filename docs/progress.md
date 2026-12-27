@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** Stage 2C-1 is complete. Stage 2C-2 has not started.
+**Current state:** Stage 2C-2 is complete. Stage 2D has not started.
 
 | Stage | Status |
 |---|---|
@@ -9,15 +9,32 @@
 | 2A · Calendars and service days | Complete, 27 December 2026 |
 | 2B · Time-expanded graph and Dijkstra | Complete, 27 December 2026 |
 | 2C-1 · Transfer rules and graph | Complete, 27 December 2026 |
-| 2C-2 · Journey reconstruction and planner | Not started |
+| 2C-2 · Journey reconstruction and planner | Complete, 27 December 2026 |
 | 2D · Import validation and immutable snapshots | Not started |
 | 3 to 7 | Not started |
 
+## Stage 2C-2 evidence
+
+The router builds whole journeys and the planner uses it, with a change limit for each person and one buffer for the group. `DirectRouter` is now a test reference for journeys without changes.
+
+179 tests ran and passed, including the unchanged Park and Lake results with no changes and with up to three. Every journey built in the router tests is also checked against the timetable and transfer rules by code that does not use the graph.
+
+One-off checks, not kept in the project:
+
+- 4,000 group plans on 1,000 random feeds matched a separate calculation from the feed files: the same stations, order and times, the same number of trains and the same arrival home. All 12,054 journeys in them were legal.
+- On 500 of those feeds, 30,742 journeys were chronological, matched the times found by the search, and had durations equal to riding, walking and waiting. Results without changes agreed with `DirectRouter`, and the order of rows in the timetable never changed a plan.
+- The tests fail for each of ten deliberate faults. Two were missed at first, an assumed walk that was not marked and a change limit ignored on the way home, so a test was added for each.
+
+Current limits:
+
+- Walks between a station's entrance and its platforms are taken as zero.
+- Every qualifying station is returned and has its journeys built.
+
 ## Stage 2C-1 evidence
 
-The reader accepts platforms, boarding restrictions and platform transfer rules, and the router obeys them. [routing.md](routing.md) explains how. The planner still uses direct trains.
+The reader accepts platforms, boarding restrictions and platform transfer rules, and the router obeys them. [routing.md](routing.md) explains how.
 
-161 tests ran and passed. They include 400 random networks with platforms, uneven and prohibited walks, buffers and restrictions, compared with a search that tries every journey for limits of 0 to 3 changes.
+161 tests ran and passed at the end of the stage. They include 400 random networks with platforms, uneven and prohibited walks, buffers and restrictions, compared with a search that tries every journey for limits of 0 to 3 changes.
 
 One-off checks, not kept in the project:
 
@@ -28,13 +45,11 @@ One-off checks, not kept in the project:
 
 Current limits:
 
-- The router returns times and trains but not whole routes.
-- Walks between a station's entrance and its platforms are not modelled.
 - Assumed walking times are not measurements. They must be shown as assumed.
 
 ## Stage 2B evidence
 
-`GraphRouter` finds the earliest arrival at, and latest departure from, every station within a limit on changes. [routing.md](routing.md) describes the graph and why it keeps one number per event. The meeting planner still uses direct trains, because changes take no time in the graph yet.
+`GraphRouter` finds the earliest arrival at, and latest departure from, every station within a limit on changes. [routing.md](routing.md) describes the graph and why it keeps one number per event.
 
 118 tests ran and passed at the end of the stage. They include 300 random networks compared with a search that tries every journey, for limits of 0 to 3 changes in both directions.
 
@@ -65,7 +80,6 @@ One-off checks, not kept in the project:
 
 Current limits:
 
-- Planned meetings use one train each way. Changing trains reaches the planner in Stage 2C.
 - Near the edge of the timetable's dates, trains from an uncovered day are unknown. Those results are marked incomplete and may miss an option.
 - A date counts as covered when any one service covers it, even if another service in the feed has expired.
 - Feeds with frequencies are rejected. `feed_info.txt` dates are not compared with the calendar.
@@ -137,6 +151,12 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 - When no station qualifies, the verifier suggests up to two changes: the smallest that works for each person and each end of their window. It does not list +5 and +10 for the same deadline. Confirm this rule before Stage 3.
 - Delhi data stays disabled. See [data-status.md](data-status.md).
 
+## Later tasks
+
+- **Stage 3:** return only the best three stations, and build journeys only for those. Ranking must still consider every station.
+
 ## Next action
 
-Stage 2C-2: rebuild whole journeys, choosing the earliest arrival home when homeward options are otherwise equal, then connect the planner to the graph.
+**Mandatory in Stage 2D: simulation labelling.** Assumed walking times must only be possible for a dataset marked as a simulation, enforced by the code and not left to the caller. Results must carry the dataset label, and assumed walks must be shown as assumed. Stage 2D cannot be completed without this.
+
+The rest of Stage 2D: full import validation with a clear report, checksums and dataset details, `feed_info.txt` dates, and safe replacement of an immutable timetable.

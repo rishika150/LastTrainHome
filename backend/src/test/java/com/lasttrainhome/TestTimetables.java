@@ -1,5 +1,6 @@
 package com.lasttrainhome;
 
+import com.lasttrainhome.routing.Ride;
 import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.Station;
@@ -64,6 +65,17 @@ public final class TestTimetables {
         walks.forEach((from, byPlatform) -> byPlatform.forEach((to, seconds) ->
                 rules.computeIfAbsent(from, id -> new HashMap<>()).put(to, new Walk(seconds, false))));
         return new Timetable(stations, services, List.of(trips), new TransferRules(rules));
+    }
+
+    /** A short form of a ride for comparisons, such as "T1 2027-01-15 X 10:00:00 Y 10:20:00". */
+    public static String describe(Ride ride) {
+        return describe(ride.tripId(), ride.serviceDate(), ride.boarding().stationId(), ride.boarding().departure(),
+                ride.alighting().stationId(), ride.alighting().arrival());
+    }
+
+    public static String describe(String tripId, LocalDate serviceDate, String from, int departure, String to, int arrival) {
+        return String.join(" ", tripId, serviceDate.toString(),
+                from, ServiceTime.format(departure), to, ServiceTime.format(arrival));
     }
 
     private static List<StopTime> stops(Trip... trips) {

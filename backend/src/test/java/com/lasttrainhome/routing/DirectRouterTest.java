@@ -1,6 +1,7 @@
 package com.lasttrainhome.routing;
 
 import static com.lasttrainhome.TestTimetables.DATE;
+import static com.lasttrainhome.TestTimetables.describe;
 import static com.lasttrainhome.TestTimetables.timetable;
 import static com.lasttrainhome.TestTimetables.trip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.lasttrainhome.transit.ServiceTime;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -26,7 +26,7 @@ class DirectRouterTest {
 
         assertEquals(at("10:10:00"), arrivals.get("Y").arrival());
         assertEquals(at("10:30:00"), arrivals.get("Z").arrival());
-        assertEquals(List.of(new Ride("T1", DATE, "X", at("10:00:00"), "Z", at("10:30:00"))), arrivals.get("Z").rides());
+        assertEquals(describe("T1", DATE, "X", at("10:00:00"), "Z", at("10:30:00")), describe(arrivals.get("Z").rides().getFirst()));
     }
 
     @Test
@@ -35,7 +35,7 @@ class DirectRouterTest {
 
         assertEquals(at("10:00:00"), departures.get("X").departure());
         assertEquals(at("10:12:00"), departures.get("Y").departure());
-        assertEquals(List.of(new Ride("T1", DATE, "Y", at("10:12:00"), "Z", at("10:30:00"))), departures.get("Y").rides());
+        assertEquals(describe("T1", DATE, "Y", at("10:12:00"), "Z", at("10:30:00")), describe(departures.get("Y").rides().getFirst()));
     }
 
     @Test
@@ -64,8 +64,8 @@ class DirectRouterTest {
 
     @Test
     void someoneAlreadyThereDoesNotTravel() {
-        assertEquals(new Journey(100, 100, List.of()), line.earliestArrivals("X", 100).get("X"));
-        assertEquals(new Journey(200, 200, List.of()), line.latestDepartures("Z", 200).get("Z"));
+        assertEquals(Journey.stayingPut("X", 100), line.earliestArrivals("X", 100).get("X"));
+        assertEquals(Journey.stayingPut("Z", 200), line.latestDepartures("Z", 200).get("Z"));
     }
 
     @Test

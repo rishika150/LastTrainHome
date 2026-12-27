@@ -11,16 +11,20 @@ import java.util.PriorityQueue;
  * <p>Paths are compared by elapsed time, then by number of trains boarded. Every path to an event
  * takes the same elapsed time, because the event happens at one moment. So the queue's order finds
  * the nearest events first, and the only value to improve for each event is its boardings.
+ * Searching backwards from home, remaining ties go to the path that reaches home earliest.
  *
  * <p>Following incoming edges instead of outgoing ones searches backwards in time.
  */
 final class Dijkstra {
 
+    static final int NONE = -1;
+
     private static final int UNREACHED = Integer.MAX_VALUE;
 
-    private static final Comparator<Entry> NEAREST_THEN_FEWEST_BOARDINGS =
+    private static final Comparator<Entry> BEST_FIRST =
             Comparator.comparingInt(Entry::elapsed)
                     .thenComparingInt(Entry::boardings)
+                    .thenComparing(Comparator.comparingInt(Entry::margin).reversed())
                     .thenComparingInt(Entry::vertex);
 
     private Dijkstra() {
@@ -29,27 +33,35 @@ final class Dijkstra {
     /**
      * Searches from the sources, which may lie at different distances from the start time.
      * Events beyond the elapsed or boarding limit are not reached.
+     *
+     * @param preferFarSources whether paths that are otherwise equal should use the source farthest
+     *     from the start time. Backwards, that is the arrival home with the most time to spare.
      */
-    static Result search(Edges edges, int[] times, int[] sources, int startTime, int maxElapsed, int maxBoardings) {
+    static Result search(Edges edges, int[] times, int[] sources, int startTime, int maxElapsed, int maxBoardings,
+            boolean preferFarSources) {
         int[] fewestBoardings = new int[times.length];
         Arrays.fill(fewestBoardings, UNREACHED);
+        int[] bestMargin = new int[times.length];
+        int[] previous = new int[times.length];
+        Arrays.fill(previous, NONE);
         int[] order = new int[times.length];
         int settled = 0;
 
-        PriorityQueue<Entry> queue = new PriorityQueue<>(NEAREST_THEN_FEWEST_BOARDINGS);
+        PriorityQueue<Entry> queue = new PriorityQueue<>(BEST_FIRST);
         for (int source : sources) {
             int elapsed = Math.abs(times[source] - startTime);
             if (elapsed <= maxElapsed) {
                 fewestBoardings[source] = 0;
-                queue.add(new Entry(elapsed, 0, source));
+                bestMargin[source] = preferFarSources ? elapsed : 0;
+                queue.add(new Entry(elapsed, 0, bestMargin[source], source));
             }
         }
 
         while (!queue.isEmpty()) {
             Entry entry = queue.remove();
             int vertex = entry.vertex();
-            if (entry.boardings() > fewestBoardings[vertex]) {
-                continue; // A path with fewer boardings was found after this one was queued.
+            if (entry.boardings() != fewestBoardings[vertex] || entry.margin() != bestMargin[vertex]) {
+                continue; // A better path was found after this one was queued.
             }
             order[settled++] = vertex;
 
@@ -57,19 +69,23 @@ final class Dijkstra {
                 int neighbour = edges.neighbour()[edge];
                 int elapsed = entry.elapsed() + Math.abs(times[neighbour] - times[vertex]);
                 int boardings = entry.boardings() + (edges.boards()[edge] ? 1 : 0);
-                if (elapsed <= maxElapsed && boardings <= maxBoardings && boardings < fewestBoardings[neighbour]) {
+                boolean better = boardings < fewestBoardings[neighbour]
+                        || boardings == fewestBoardings[neighbour] && entry.margin() > bestMargin[neighbour];
+                if (elapsed <= maxElapsed && boardings <= maxBoardings && better) {
                     fewestBoardings[neighbour] = boardings;
-                    queue.add(new Entry(elapsed, boardings, neighbour));
+                    bestMargin[neighbour] = entry.margin();
+                    previous[neighbour] = vertex;
+                    queue.add(new Entry(elapsed, boardings, entry.margin(), neighbour));
                 }
             }
         }
-        return new Result(Arrays.copyOf(order, settled), fewestBoardings);
+        return new Result(Arrays.copyOf(order, settled), previous);
     }
 
-    /** The events reached, nearest first, and the fewest boardings needed for each. */
-    record Result(int[] settled, int[] fewestBoardings) {
+    /** The events reached, nearest first, and the event before each one on its best path, or NONE. */
+    record Result(int[] settled, int[] previous) {
     }
 
-    private record Entry(int elapsed, int boardings, int vertex) {
+    private record Entry(int elapsed, int boardings, int margin, int vertex) {
     }
 }

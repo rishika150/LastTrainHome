@@ -3,24 +3,22 @@ package com.lasttrainhome.routing;
 import com.lasttrainhome.transit.Station;
 import com.lasttrainhome.transit.Timetable;
 import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Finds the best times for every station, allowing a limited number of changes.
+ * Finds the best journeys to and from every station, allowing a limited number of changes.
  *
  * <p>One router serves every participant on a travel date. Times count from midnight on that date.
  * Stations that cannot be reached within the time window are absent from the result.
  *
  * <p>A change needs the walking time between its platforms plus a buffer chosen by the group.
- * Neither applies to the first boarding or to staying on a train.
+ * Neither applies to the first boarding or to staying on a train. Walks between a station's
+ * entrance and its platforms are taken as zero, because no timing for them is available.
  */
 public final class GraphRouter {
 
-    private static final int MAX_CHANGES = 3;
+    public static final int MAX_CHANGES = 3;
     private static final int MAX_BUFFER_SECONDS = 10 * 60;
 
     private final Set<String> stationIds;
@@ -43,37 +41,23 @@ public final class GraphRouter {
         return new GraphRouter(stationIds, graph.withBuffer(bufferSeconds));
     }
 
-    /** The earliest arrival at each station, using the fewest trains when arrival times are equal. */
-    public Map<String, StationTime> earliestArrivals(String originId, int from, int until, int maxChanges) {
+    /** Finds the earliest arrival at each station, then the fewest changes. */
+    public JourneySearch earliestArrivals(String originId, int from, int until, int maxChanges) {
         requireValid(originId, from, until, maxChanges);
-        Dijkstra.Result result = Dijkstra.search(
-                graph.outgoing(), graph.times(), graph.firstWaits(originId, from), from, until - from, maxChanges + 1);
-        return firstPerStation(result, true, originId, from);
-    }
-
-    /** The latest departure from each station that reaches home in time, using the fewest trains when equal. */
-    public Map<String, StationTime> latestDepartures(String homeId, int from, int until, int maxChanges) {
-        requireValid(homeId, from, until, maxChanges);
-        Dijkstra.Result result = Dijkstra.search(
-                graph.incoming(), graph.times(), graph.arrivals(homeId, from, until), until, until - from, maxChanges + 1);
-        return firstPerStation(result, false, homeId, until);
+        Dijkstra.Result result = Dijkstra.search(graph.outgoing(), graph.times(),
+                graph.firstWaits(originId, from), from, until - from, maxChanges + 1, false);
+        return new JourneySearch(graph, true, originId, from, result);
     }
 
     /**
-     * Events are settled nearest first, so a station's first arrival is its earliest and, searching
-     * backwards, its first departure is its latest.
+     * Finds the latest departure from each station that reaches home in time, then the fewest
+     * changes, then the earliest arrival home.
      */
-    private Map<String, StationTime> firstPerStation(
-            Dijkstra.Result result, boolean arrivals, String startId, int startTime) {
-        Map<String, StationTime> best = new HashMap<>();
-        best.put(startId, new StationTime(startTime, 0, Optional.empty()));
-        for (int vertex : result.settled()) {
-            if (arrivals ? graph.canAlight(vertex) : graph.canBoard(vertex)) {
-                best.computeIfAbsent(graph.stationId(vertex), id -> new StationTime(
-                        graph.times()[vertex], result.fewestBoardings()[vertex], Optional.of(graph.train(vertex))));
-            }
-        }
-        return best;
+    public JourneySearch latestDepartures(String homeId, int from, int until, int maxChanges) {
+        requireValid(homeId, from, until, maxChanges);
+        Dijkstra.Result result = Dijkstra.search(graph.incoming(), graph.times(),
+                graph.arrivals(homeId, from, until), until, until - from, maxChanges + 1, true);
+        return new JourneySearch(graph, false, homeId, until, result);
     }
 
     private void requireValid(String stationId, int from, int until, int maxChanges) {

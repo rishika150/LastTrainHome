@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -29,24 +30,27 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class ParkLakeAcceptanceTest {
 
+    private static final int TWO_MINUTES = 120;
     private static final Path FIXTURES = Path.of("..", "fixtures");
 
-    static Stream<String> scenarioIds() throws IOException {
-        return expectedResults().get("scenarios").findValuesAsText("id").stream();
+    static Stream<Arguments> scenariosWithAndWithoutChanges() throws IOException {
+        return expectedResults().get("scenarios").findValuesAsText("id").stream()
+                .flatMap(id -> Stream.of(Arguments.of(id, 0), Arguments.of(id, 3)));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("scenarioIds")
-    void matchesTheExpectedResult(String id) throws IOException {
+    /** No train meets another in these timetables, so allowing changes must not alter the answers. */
+    @ParameterizedTest(name = "{0}, up to {1} changes")
+    @MethodSource("scenariosWithAndWithoutChanges")
+    void matchesTheExpectedResult(String id, int maxChanges) throws IOException {
         JsonNode scenario = scenario(id);
         JsonNode expected = scenario.get("expected");
         MeetingPlanner planner = planner(scenario);
-        List<Participant> people = participants(scenario);
+        List<Participant> people = participants(scenario, maxChanges);
         int minimumSeconds = scenario.get("minimumMinutes").asInt() * 60;
 
         LocalDate date = LocalDate.parse(expectedResults().get("date").asText());
 
-        MeetingResult result = planner.findMeetings(date, people, minimumSeconds);
+        MeetingResult result = planner.findMeetings(date, people, minimumSeconds, TWO_MINUTES);
         List<Meeting> meetings = result.meetings();
         print(id, meetings);
 
@@ -55,13 +59,13 @@ class ParkLakeAcceptanceTest {
             return;
         }
         assertEquals(new MeetingResult(Outcome.NO_MEETING, List.of(), true), result);
-        Meeting longest = planner.findMeetings(date, people, 1).meetings().getFirst();
+        Meeting longest = planner.findMeetings(date, people, 1, TWO_MINUTES).meetings().getFirst();
         assertEquals(expected.get("bestStation").asText(), longest.station().id());
         assertEquals(expected.get("bestMinutes").asInt() * 60, longest.durationSeconds());
 
         // The engine does not search for helpful changes yet, so apply the listed ones and check the outcome.
         for (JsonNode relaxation : expected.get("relaxations")) {
-            List<Meeting> relaxed = planner.findMeetings(date, relax(people, relaxation), minimumSeconds).meetings();
+            List<Meeting> relaxed = planner.findMeetings(date, relax(people, relaxation), minimumSeconds, TWO_MINUTES).meetings();
             print(id + ", after the change", relaxed);
             assertEquals(relaxation.get("station").asText(), relaxed.getFirst().station().id());
             assertEquals(relaxation.get("minutes").asInt() * 60, relaxed.getFirst().durationSeconds());
@@ -96,18 +100,18 @@ class ParkLakeAcceptanceTest {
                 .map(p -> !p.name().equals(relaxation.get("person").asText()) ? p
                         : new Participant(p.name(), p.originId(), p.homeId(),
                                 laterDeadline ? p.availableFrom() : p.availableFrom() - seconds,
-                                laterDeadline ? p.homeBy() + seconds : p.homeBy()))
+                                laterDeadline ? p.homeBy() + seconds : p.homeBy(), p.maxChanges()))
                 .toList();
     }
 
-    private static List<Participant> participants(JsonNode scenario) throws IOException {
+    private static List<Participant> participants(JsonNode scenario, int maxChanges) throws IOException {
         List<Participant> people = new ArrayList<>();
         expectedResults().get("people").properties().forEach(entry -> {
             JsonNode person = entry.getValue();
             JsonNode override = scenario.path("overrides").path(entry.getKey());
             people.add(new Participant(entry.getKey(), person.get("origin").asText(), person.get("home").asText(),
                     ServiceTime.parse(override.path("availableFrom").asText(person.get("availableFrom").asText())),
-                    ServiceTime.parse(override.path("homeBy").asText(person.get("homeBy").asText()))));
+                    ServiceTime.parse(override.path("homeBy").asText(person.get("homeBy").asText())), maxChanges));
         });
         return people;
     }

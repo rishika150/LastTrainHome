@@ -201,16 +201,26 @@ final class EventGraph {
         return !isArrival(vertex) && hop(vertex).from().canBoard();
     }
 
-    private boolean isArrival(int vertex) {
+    boolean isArrival(int vertex) {
         return vertex >= hops.size();
     }
 
-    String stationId(int vertex) {
-        return isArrival(vertex) ? hop(vertex).to().stationId() : hop(vertex).from().stationId();
+    /** The stop where the event happens. */
+    StopTime stop(int vertex) {
+        return isArrival(vertex) ? hop(vertex).to() : hop(vertex).from();
+    }
+
+    /** The position of the event's stop within its train's stops. */
+    int stopIndex(int vertex) {
+        return isArrival(vertex) ? hop(vertex).stopIndex() + 1 : hop(vertex).stopIndex();
     }
 
     TrainRun train(int vertex) {
         return hop(vertex).run();
+    }
+
+    TransferRules transfers() {
+        return transfers;
     }
 
     int[] times() {

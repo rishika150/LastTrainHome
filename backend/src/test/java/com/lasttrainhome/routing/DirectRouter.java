@@ -9,35 +9,35 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Finds the best journeys that use a single train on one travel date.
+ * A reference for journeys without changes. It finds the best single train by reading each run in turn.
  *
  * <p>Times count from midnight at the start of that date, so 25:10:00 is 01:10 the next morning.
  *
  * <p>Each search reads the trains once and answers for every station together.
  * Stations that cannot be reached are absent from the result.
  */
-public final class DirectRouter {
+final class DirectRouter {
 
     private final Timetable timetable;
     private final List<TrainRun> runs;
 
-    public DirectRouter(Timetable timetable, LocalDate travelDate) {
+    DirectRouter(Timetable timetable, LocalDate travelDate) {
         this.timetable = timetable;
         this.runs = timetable.runsFor(travelDate);
     }
 
     /** For each station, the journey from the origin that arrives earliest. */
-    public Map<String, Journey> earliestArrivals(String originId, int availableFrom) {
+    Map<String, Journey> earliestArrivals(String originId, int availableFrom) {
         requireKnownStation(originId);
         Map<String, Journey> best = new HashMap<>();
-        best.put(originId, Journey.stayingPut(availableFrom));
+        best.put(originId, Journey.stayingPut(originId, availableFrom));
 
         for (TrainRun run : runs) {
             StopTime boarding = null;
             for (StopTime stop : run.stopTimes()) {
                 if (boarding != null) {
                     if (stop.canAlight()) {
-                        Journey journey = Journey.direct(ride(run, boarding, stop));
+                        Journey journey = direct(run, boarding, stop);
                         best.merge(stop.stationId(), journey,
                                 (current, candidate) -> candidate.arrival() < current.arrival() ? candidate : current);
                     }
@@ -50,10 +50,10 @@ public final class DirectRouter {
     }
 
     /** For each station, the journey that leaves latest and still reaches home by the deadline. */
-    public Map<String, Journey> latestDepartures(String homeId, int homeBy) {
+    Map<String, Journey> latestDepartures(String homeId, int homeBy) {
         requireKnownStation(homeId);
         Map<String, Journey> best = new HashMap<>();
-        best.put(homeId, Journey.stayingPut(homeBy));
+        best.put(homeId, Journey.stayingPut(homeId, homeBy));
 
         for (TrainRun run : runs) {
             StopTime alighting = null;
@@ -61,7 +61,7 @@ public final class DirectRouter {
             for (StopTime stop : run.stopTimes().reversed()) {
                 if (alighting != null) {
                     if (stop.canBoard()) {
-                        Journey journey = Journey.direct(ride(run, stop, alighting));
+                        Journey journey = direct(run, stop, alighting);
                         best.merge(stop.stationId(), journey,
                                 (current, candidate) -> candidate.departure() > current.departure() ? candidate : current);
                     }
@@ -73,8 +73,10 @@ public final class DirectRouter {
         return best;
     }
 
-    private static Ride ride(TrainRun run, StopTime from, StopTime to) {
-        return new Ride(run.tripId(), run.serviceDate(), from.stationId(), from.departure(), to.stationId(), to.arrival());
+    private static Journey direct(TrainRun run, StopTime from, StopTime to) {
+        List<StopTime> stops = run.stopTimes().subList(run.stopTimes().indexOf(from), run.stopTimes().lastIndexOf(to) + 1);
+        return new Journey(from.stationId(), to.stationId(), from.departure(), to.arrival(),
+                List.of(new Ride(run.tripId(), run.serviceDate(), stops)), List.of());
     }
 
     private void requireKnownStation(String stationId) {

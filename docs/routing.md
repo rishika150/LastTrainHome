@@ -74,6 +74,25 @@ Rules that depend on the arrival and departure platforms keep it valid. They are
 
 There is no vertex for simply being at a station. Station results are read from the finished search and are never used as a starting point within it, so a path cannot pass through one to avoid an interchange. Each platform has its own line of wait vertices and no edge joins two lines, so a prohibited change cannot be made by waiting or by way of a third platform.
 
-## Current limit
+## Choosing between equal journeys
 
-The router returns times, not whole routes. Until it does, the meeting planner continues to use direct trains only. Walks between a station's entrance and its platforms are not modelled.
+Going out, the router prefers the earliest arrival and then the fewest changes. Going home, it prefers
+
+1. the latest departure from the meeting;
+2. the fewest changes;
+3. the earliest arrival home;
+4. a fixed order of events, so the same request always gives the same answer.
+
+The third rule matters. Searching backwards reaches the trains nearest the deadline first, so without it a journey could wait two hours for the last train when an earlier one was available. The arrival home depends only on the rest of the journey after an event, so keeping the earliest one for each event is as safe as keeping the fewest boardings.
+
+## Building journeys
+
+Each search keeps one link per event, to the neighbouring event on its best path. Following the links from a station gives the whole journey. A board edge starts a ride, stay edges extend it, and the gap between two rides is a change.
+
+In a change, walking is the minimum time between the platforms and waiting is the rest, including the group's buffer. A journey's duration is its time on trains plus walking plus waiting.
+
+The planner ranks stations using times alone, and builds journeys only for those that qualify.
+
+## Assumptions
+
+Walks between a station's entrance and its platforms are taken as zero, because no timing for them is available. A meeting is assumed to start when the last person's train arrives and to end when the first person's train leaves.

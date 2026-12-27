@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.lasttrainhome.routing.StationTime.Checked;
 import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.Timetable;
@@ -135,13 +136,13 @@ class GraphRouterTest {
         Timetable night = timetable(List.of(friday, saturday),
                 tripOn("FRI", "NIGHT", "X 24:50:00", "M 25:10:00"), tripOn("SAT", "DAWN", "M 01:15:00", "Z 01:30:00"));
         LocalDate travelDate = DATE.plusDays(1);
-        GraphRouter router = new GraphRouter(night, travelDate, 0);
+        Checked router = new Checked(night, travelDate, 0);
 
-        assertEquals(DATE, router.earliestArrivals("X", 0, at("02:00:00"), 1).get("M").train().orElseThrow().serviceDate());
+        assertEquals(DATE, router.earliestArrivals("X", 0, at("02:00:00"), 1).get("M").train().serviceDate());
         StationTime arrival = router.earliestArrivals("X", 0, at("02:00:00"), 1).get("Z");
         assertTime("01:30:00", 2, "DAWN", arrival);
-        assertEquals(travelDate, arrival.train().orElseThrow().serviceDate());
-        assertEquals(DATE, router.latestDepartures("Z", 0, at("02:00:00"), 1).get("X").train().orElseThrow().serviceDate());
+        assertEquals(travelDate, arrival.train().serviceDate());
+        assertEquals(DATE, router.latestDepartures("Z", 0, at("02:00:00"), 1).get("X").train().serviceDate());
     }
 
     @Test
@@ -177,7 +178,7 @@ class GraphRouterTest {
             Random random = new Random(seed);
             Timetable timetable = randomTimetable(random);
             List<String> ids = timetable.stations().stream().map(station -> station.id()).toList();
-            GraphRouter router = router(timetable);
+            Checked router = router(timetable);
             BruteForceRouter reference = new BruteForceRouter(timetable.runsFor(DATE), (arrival, departure) -> 0);
             String station = ids.get(random.nextInt(ids.size()));
             int from = MORNING + 300 * random.nextInt(12);
@@ -232,7 +233,7 @@ class GraphRouterTest {
 
     private static Map<String, BruteForceRouter.Best> summary(Map<String, StationTime> times) {
         Map<String, BruteForceRouter.Best> summary = new HashMap<>();
-        times.forEach((id, time) -> summary.put(id, new BruteForceRouter.Best(time.time(), time.boardings())));
+        times.forEach((id, time) -> summary.put(id, time.summary()));
         return summary;
     }
 
@@ -258,18 +259,19 @@ class GraphRouterTest {
         return List.of();
     }
 
-    private static GraphRouter router(Timetable timetable) {
-        return new GraphRouter(timetable, DATE, 0);
+    private static Checked router(Timetable timetable) {
+        return new Checked(timetable, DATE, 0);
     }
 
     private static EventGraph graph(Timetable timetable) {
         return new EventGraph(timetable.runsFor(DATE), timetable.transfers(), 0);
     }
 
+    /** The train is the one arrived on or departed on, whichever the time refers to. */
     private static void assertTime(String time, int boardings, String tripId, StationTime actual) {
         assertEquals(time, ServiceTime.format(actual.time()));
         assertEquals(boardings, actual.boardings());
-        assertEquals(tripId, actual.train().orElseThrow().tripId());
+        assertEquals(tripId, actual.train().tripId());
     }
 
     private static int at(String time) {

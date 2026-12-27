@@ -2,9 +2,11 @@ package com.lasttrainhome.routing;
 
 import com.lasttrainhome.transit.StopTime;
 import com.lasttrainhome.transit.TrainRun;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BinaryOperator;
 
 /**
  * Tries every possible journey directly from the train runs, sharing no code with the graph.
@@ -12,7 +14,8 @@ import java.util.Map;
  */
 final class BruteForceRouter {
 
-    record Best(int time, int boardings) {
+    /** Of the journeys with the best time and fewest boardings, arrival is the earliest one possible. */
+    record Best(int time, int boardings, int arrival) {
     }
 
     private interface Visitor {
@@ -35,9 +38,9 @@ final class BruteForceRouter {
     Map<String, Best> earliestArrivals(String originId, int from, int until, int maxChanges) {
         Map<String, Best> best = new HashMap<>();
         ride(originId, from, null, until, maxChanges + 1, 0, null, (stationId, first, arrival, boardings) ->
-                best.merge(stationId, new Best(arrival, boardings), (a, b) ->
+                best.merge(stationId, new Best(arrival, boardings, arrival), (a, b) ->
                         b.time() < a.time() || b.time() == a.time() && b.boardings() < a.boardings() ? b : a));
-        best.put(originId, new Best(from, 0));
+        best.put(originId, new Best(from, 0, from));
         return best;
     }
 
@@ -47,12 +50,13 @@ final class BruteForceRouter {
         for (String start : stationIds) {
             ride(start, from, null, until, maxChanges + 1, 0, null, (stationId, first, arrival, boardings) -> {
                 if (stationId.equals(homeId)) {
-                    best.merge(start, new Best(first, boardings), (a, b) ->
-                            b.time() > a.time() || b.time() == a.time() && b.boardings() < a.boardings() ? b : a);
+                    best.merge(start, new Best(first, boardings, arrival), (a, b) -> BinaryOperator.minBy(
+                            Comparator.comparingInt((Best each) -> -each.time())
+                                    .thenComparingInt(Best::boardings).thenComparingInt(Best::arrival)).apply(a, b));
                 }
             });
         }
-        best.put(homeId, new Best(until, 0));
+        best.put(homeId, new Best(until, 0, until));
         return best;
     }
 

@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.lasttrainhome.routing.StationTime.Checked;
 import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.Timetable;
@@ -165,7 +166,7 @@ class TransferRoutingTest {
 
         StationTime arrival = router(night, TWO_MINUTES).earliestArrivals("X", at("23:00:00"), at("25:00:00"), 1).get("Z");
         assertTime("24:20:00", 2, "FIRST", arrival);
-        assertEquals(DATE.plusDays(1), arrival.train().orElseThrow().serviceDate());
+        assertEquals(DATE.plusDays(1), arrival.train().serviceDate());
         assertFalse(router(night, TWO_MINUTES + 1).earliestArrivals("X", at("23:00:00"), at("25:00:00"), 1).containsKey("Z"));
     }
 
@@ -174,8 +175,8 @@ class TransferRoutingTest {
         EventGraph graph = new EventGraph(station.runsFor(DATE), station.transfers(), 0);
         assertTrue(graph.times() == graph.withBuffer(TWO_MINUTES).times());
 
-        assertEquals(router(station, TWO_MINUTES).earliestArrivals("X", MORNING, NOON, 1),
-                router(station, 0).withBuffer(TWO_MINUTES).earliestArrivals("X", MORNING, NOON, 1));
+        assertEquals(router(station, TWO_MINUTES).router().earliestArrivals("X", MORNING, NOON, 1).journey("Z"),
+                new GraphRouter(station, DATE, 0).withBuffer(TWO_MINUTES).earliestArrivals("X", MORNING, NOON, 1).journey("Z"));
         assertArrayEquals(new EventGraph(station.runsFor(DATE), station.transfers(), TWO_MINUTES).incoming().neighbour(),
                 graph.withBuffer(TWO_MINUTES).incoming().neighbour());
     }
@@ -184,7 +185,7 @@ class TransferRoutingTest {
     void rejectsLimitsOutsideTheSupportedRange() {
         assertThrows(IllegalArgumentException.class, () -> router(station, -1));
         assertThrows(IllegalArgumentException.class, () -> router(station, 601));
-        assertThrows(IllegalArgumentException.class, () -> router(station, 0).withBuffer(601));
+        assertThrows(IllegalArgumentException.class, () -> new GraphRouter(station, DATE, 0).withBuffer(601));
         assertThrows(IllegalArgumentException.class, () -> router(station, 0).earliestArrivals("X", 0, 1, 4));
         assertThrows(IllegalArgumentException.class, () -> router(station, 0).earliestArrivals("X", 0, 1, -1));
     }
@@ -198,7 +199,7 @@ class TransferRoutingTest {
             Map<String, Map<String, Integer>> walks = randomWalks(random);
             Timetable timetable = timetable(walks, randomTrips(random));
             int buffer = List.of(0, 60, 120, 600).get(random.nextInt(4));
-            GraphRouter router = router(timetable, buffer);
+            Checked router = router(timetable, buffer);
             BruteForceRouter reference = new BruteForceRouter(timetable.runsFor(DATE), (arrival, departure) -> {
                 Integer walk = walks.getOrDefault(arrival, Map.of()).get(departure);
                 return walk == null ? null : walk + buffer;
@@ -258,7 +259,7 @@ class TransferRoutingTest {
 
     private static Map<String, BruteForceRouter.Best> summary(Map<String, StationTime> times) {
         Map<String, BruteForceRouter.Best> summary = new HashMap<>();
-        times.forEach((id, time) -> summary.put(id, new BruteForceRouter.Best(time.time(), time.boardings())));
+        times.forEach((id, time) -> summary.put(id, time.summary()));
         return summary;
     }
 
@@ -270,14 +271,15 @@ class TransferRoutingTest {
         return forward;
     }
 
-    private static GraphRouter router(Timetable timetable, int buffer) {
-        return new GraphRouter(timetable, DATE, buffer);
+    private static Checked router(Timetable timetable, int buffer) {
+        return new Checked(timetable, DATE, buffer);
     }
 
+    /** The train is the one arrived on or departed on, whichever the time refers to. */
     private static void assertTime(String time, int boardings, String tripId, StationTime actual) {
         assertEquals(time, ServiceTime.format(actual.time()));
         assertEquals(boardings, actual.boardings());
-        assertEquals(tripId, actual.train().orElseThrow().tripId());
+        assertEquals(tripId, actual.train().tripId());
     }
 
     private static int at(String time) {

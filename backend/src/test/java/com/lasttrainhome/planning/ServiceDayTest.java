@@ -1,5 +1,6 @@
 package com.lasttrainhome.planning;
 
+import static com.lasttrainhome.TestTimetables.describe;
 import static com.lasttrainhome.TestTimetables.timetable;
 import static com.lasttrainhome.TestTimetables.tripOn;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,17 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.lasttrainhome.planning.MeetingResult.Outcome;
-import com.lasttrainhome.routing.DirectRouter;
+import com.lasttrainhome.routing.GraphRouter;
 import com.lasttrainhome.routing.Journey;
+import com.lasttrainhome.routing.JourneySearch;
 import com.lasttrainhome.routing.Ride;
 import com.lasttrainhome.transit.Service;
 import com.lasttrainhome.transit.ServiceTime;
+import com.lasttrainhome.transit.Station;
 import com.lasttrainhome.transit.Timetable;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /** Checks which trains a travel date can use, and what the planner says when there are none. */
@@ -36,37 +41,35 @@ class ServiceDayTest {
 
     @Test
     void aLateTrainIsUsedOnTheEveningItStarts() {
-        Journey journey = new DirectRouter(fridayNight, FRIDAY).earliestArrivals("X", at("23:00:00")).get("Z");
+        Journey journey = arrivals(fridayNight, FRIDAY, "X", at("23:00:00")).get("Z");
 
-        assertEquals(List.of(new Ride("NIGHT", FRIDAY, "X", at("23:50:00"), "Z", at("25:30:00"))), journey.rides());
+        assertEquals(describe("NIGHT", FRIDAY, "X", at("23:50:00"), "Z", at("25:30:00")), describe(journey.rides().getFirst()));
     }
 
     @Test
     void theSameTrainIsFoundAfterMidnightOnTheNextDate() {
-        Journey journey = new DirectRouter(fridayNight, SATURDAY).earliestArrivals("Y", at("01:00:00")).get("Z");
+        Journey journey = arrivals(fridayNight, SATURDAY, "Y", at("01:00:00")).get("Z");
 
-        assertEquals(List.of(new Ride("NIGHT", FRIDAY, "Y", at("01:10:00"), "Z", at("01:30:00"))), journey.rides());
+        assertEquals(describe("NIGHT", FRIDAY, "Y", at("01:10:00"), "Z", at("01:30:00")), describe(journey.rides().getFirst()));
     }
 
     @Test
     void aLateTrainDoesNotAlsoRunEarlyOnItsOwnServiceDate() {
-        assertEquals(Set.of("Y"), new DirectRouter(fridayNight, SUNDAY).earliestArrivals("Y", 0).keySet());
+        assertEquals(Set.of("Y"), arrivals(fridayNight, SUNDAY, "Y", 0).keySet());
         assertEquals(at("25:30:00"),
-                new DirectRouter(fridayNight, FRIDAY).earliestArrivals("Y", at("01:00:00")).get("Z").arrival());
+                arrivals(fridayNight, FRIDAY, "Y", at("01:00:00")).get("Z").arrival());
     }
 
     @Test
     void boardingAfterMidnightKeepsItsExactBoundary() {
-        DirectRouter router = new DirectRouter(fridayNight, SATURDAY);
-
-        assertTrue(router.earliestArrivals("Y", at("01:10:00")).containsKey("Z"));
-        assertFalse(router.earliestArrivals("Y", at("01:10:00") + 1).containsKey("Z"));
+                assertTrue(arrivals(fridayNight, SATURDAY, "Y", at("01:10:00")).containsKey("Z"));
+        assertFalse(arrivals(fridayNight, SATURDAY, "Y", at("01:10:00") + 1).containsKey("Z"));
     }
 
     @Test
     void aStopLeftBeforeMidnightCannotBeUsedOnTheNextDate() {
         assertEquals(Set.of("Y", "Z"),
-                new DirectRouter(fridayNight, SATURDAY).latestDepartures("Z", at("02:00:00")).keySet());
+                departures(fridayNight, SATURDAY, "Z", at("02:00:00")).keySet());
     }
 
     @Test
@@ -74,8 +77,8 @@ class ServiceDayTest {
         Timetable timetable = timetable(List.of(FRIDAYS), tripOn("FRI", "T", "X 24:00:00", "Y 24:20:00"));
 
         assertEquals(at("24:00:00"),
-                new DirectRouter(timetable, FRIDAY).latestDepartures("Y", at("25:00:00")).get("X").departure());
-        assertEquals(0, new DirectRouter(timetable, SATURDAY).latestDepartures("Y", at("01:00:00")).get("X").departure());
+                departures(timetable, FRIDAY, "Y", at("25:00:00")).get("X").departure());
+        assertEquals(0, departures(timetable, SATURDAY, "Y", at("01:00:00")).get("X").departure());
     }
 
     @Test
@@ -83,15 +86,15 @@ class ServiceDayTest {
         Timetable timetable = timetable(List.of(FRIDAYS),
                 tripOn("FRI", "T", "W 23:30:00", "X 23:58:00 24:02:00", "Y 24:20:00"));
 
-        assertEquals(at("00:20:00"), new DirectRouter(timetable, SATURDAY).earliestArrivals("X", 0).get("Y").arrival());
+        assertEquals(at("00:20:00"), arrivals(timetable, SATURDAY, "X", 0).get("Y").arrival());
     }
 
     @Test
     void aTrainCanLastMoreThanOneMidnight() {
         Timetable timetable = timetable(List.of(FRIDAYS), tripOn("FRI", "T", "X 23:00:00", "Y 49:00:00", "Z 50:00:00"));
 
-        Ride ride = new DirectRouter(timetable, SUNDAY).earliestArrivals("Y", 0).get("Z").rides().getFirst();
-        assertEquals(new Ride("T", FRIDAY, "Y", at("01:00:00"), "Z", at("02:00:00")), ride);
+        Ride ride = arrivals(timetable, SUNDAY, "Y", 0).get("Z").rides().getFirst();
+        assertEquals(describe("T", FRIDAY, "Y", at("01:00:00"), "Z", at("02:00:00")), describe(ride));
     }
 
     @Test
@@ -99,8 +102,8 @@ class ServiceDayTest {
         Service noSaturday = service("ALL", EnumSet.allOf(DayOfWeek.class), Set.of(), Set.of(SATURDAY));
         Timetable timetable = timetable(List.of(noSaturday), tripOn("ALL", "T", "X 25:10:00", "Y 25:30:00"));
 
-        assertTrue(new DirectRouter(timetable, SATURDAY).earliestArrivals("X", 0).containsKey("Y"), "Friday's train");
-        assertFalse(new DirectRouter(timetable, SUNDAY).earliestArrivals("X", 0).get("Y").arrival() < at("24:00:00"),
+        assertTrue(arrivals(timetable, SATURDAY, "X", 0).containsKey("Y"), "Friday's train");
+        assertFalse(arrivals(timetable, SUNDAY, "X", 0).get("Y").arrival() < at("24:00:00"),
                 "Saturday's train");
     }
 
@@ -110,23 +113,23 @@ class ServiceDayTest {
         Timetable timetable = timetable(List.of(onlyAdded), tripOn("FRI", "T", "X 25:10:00", "Y 25:30:00"));
 
         assertEquals(FRIDAY,
-                new DirectRouter(timetable, SATURDAY).earliestArrivals("X", 0).get("Y").rides().getFirst().serviceDate());
+                arrivals(timetable, SATURDAY, "X", 0).get("Y").rides().getFirst().serviceDate());
     }
 
     @Test
     void anEveningCanEndWithTheNextDaysFirstTrain() {
         Timetable timetable = timetable(List.of(DAILY), tripOn("ALL", "EARLY", "X 05:30:00", "Y 05:50:00"));
 
-        Ride ride = new DirectRouter(timetable, FRIDAY).latestDepartures("Y", at("30:00:00")).get("X").rides().getFirst();
-        assertEquals(new Ride("EARLY", SATURDAY, "X", at("29:30:00"), "Y", at("29:50:00")), ride);
+        Ride ride = departures(timetable, FRIDAY, "Y", at("30:00:00")).get("X").rides().getFirst();
+        assertEquals(describe("EARLY", SATURDAY, "X", at("29:30:00"), "Y", at("29:50:00")), describe(ride));
     }
 
     @Test
     void missingADailyTrainLeadsToTheOneOnTheNextDay() {
         Timetable timetable = timetable(List.of(DAILY), tripOn("ALL", "T", "X 10:00:00", "Y 10:10:00"));
 
-        Ride ride = new DirectRouter(timetable, FRIDAY).earliestArrivals("X", at("10:00:01")).get("Y").rides().getFirst();
-        assertEquals(new Ride("T", SATURDAY, "X", at("34:00:00"), "Y", at("34:10:00")), ride);
+        Ride ride = arrivals(timetable, FRIDAY, "X", at("10:00:01")).get("Y").rides().getFirst();
+        assertEquals(describe("T", SATURDAY, "X", at("34:00:00"), "Y", at("34:10:00")), describe(ride));
     }
 
     @Test
@@ -136,8 +139,8 @@ class ServiceDayTest {
                 tripOn("FRI", "FAST", "X 10:00:00", "Y 10:10:00"),
                 tripOn("WEEKEND", "SLOW", "X 10:00:00", "Y 10:40:00"));
 
-        assertEquals(at("10:10:00"), new DirectRouter(timetable, FRIDAY).earliestArrivals("X", 0).get("Y").arrival());
-        assertEquals(at("10:40:00"), new DirectRouter(timetable, SATURDAY).earliestArrivals("X", 0).get("Y").arrival());
+        assertEquals(at("10:10:00"), arrivals(timetable, FRIDAY, "X", 0).get("Y").arrival());
+        assertEquals(at("10:40:00"), arrivals(timetable, SATURDAY, "X", 0).get("Y").arrival());
     }
 
     @Test
@@ -145,10 +148,10 @@ class ServiceDayTest {
         Timetable timetable = timetable(List.of(DAILY),
                 tripOn("ALL", "OUT", "X 21:00:00", "M 21:30:00"),
                 tripOn("ALL", "BACK", "M 25:10:00", "X 25:40:00"));
-        Participant host = new Participant("P", "M", "M", at("20:00:00"), at("26:00:00"));
-        Participant guest = new Participant("Q", "X", "X", at("20:30:00"), at("25:40:00"));
+        Participant host = new Participant("P", "M", "M", at("20:00:00"), at("26:00:00"), 0);
+        Participant guest = new Participant("Q", "X", "X", at("20:30:00"), at("25:40:00"), 0);
 
-        MeetingResult result = new MeetingPlanner(timetable).findMeetings(FRIDAY, List.of(host, guest), 60);
+        MeetingResult result = new MeetingPlanner(timetable).findMeetings(FRIDAY, List.of(host, guest), 60, 0);
 
         Meeting best = result.meetings().getFirst();
         assertEquals("M", best.station().id());
@@ -184,18 +187,18 @@ class ServiceDayTest {
         Timetable timetable = timetable(List.of(DAILY),
                 tripOn("ALL", "OUT", "X 21:00:00", "M 21:30:00"), tripOn("ALL", "FIRST", "M 05:00:00", "X 05:30:00"));
         LocalDate lastDate = LocalDate.of(2027, 12, 31);
-        List<Participant> untilMorning = List.of(new Participant("P", "M", "M", at("20:00:00"), at("30:00:00")),
-                new Participant("Q", "X", "X", at("20:00:00"), at("30:00:00")));
-        List<Participant> untilMidnight = List.of(new Participant("P", "M", "M", at("20:00:00"), at("24:00:00")));
+        List<Participant> untilMorning = List.of(new Participant("P", "M", "M", at("20:00:00"), at("30:00:00"), 0),
+                new Participant("Q", "X", "X", at("20:00:00"), at("30:00:00"), 0));
+        List<Participant> untilMidnight = List.of(new Participant("P", "M", "M", at("20:00:00"), at("24:00:00"), 0));
         MeetingPlanner planner = new MeetingPlanner(timetable);
 
-        MeetingResult dayBefore = planner.findMeetings(lastDate.minusDays(1), untilMorning, 60);
+        MeetingResult dayBefore = planner.findMeetings(lastDate.minusDays(1), untilMorning, 60, 0);
         assertEquals(Outcome.FOUND, dayBefore.outcome());
         assertTrue(dayBefore.complete());
 
-        MeetingResult last = planner.findMeetings(lastDate, untilMorning, 60);
+        MeetingResult last = planner.findMeetings(lastDate, untilMorning, 60, 0);
         assertEquals(new MeetingResult(Outcome.NO_MEETING, List.of(), false), last);
-        assertTrue(planner.findMeetings(lastDate, untilMidnight, 60).complete());
+        assertTrue(planner.findMeetings(lastDate, untilMidnight, 60, 0).complete());
     }
 
     @Test
@@ -215,11 +218,26 @@ class ServiceDayTest {
         assertTrue(timetable.coversWindow(LocalDate.of(2027, 1, 1), 0, at("12:00:00")));
     }
 
+    /** Direct journeys from a station, by the earliest arrival. */
+    private static Map<String, Journey> arrivals(Timetable timetable, LocalDate date, String originId, int from) {
+        return journeys(timetable, new GraphRouter(timetable, date, 0).earliestArrivals(originId, from, at("48:00:00"), 0));
+    }
+
+    /** Direct journeys home, by the latest departure. */
+    private static Map<String, Journey> departures(Timetable timetable, LocalDate date, String homeId, int until) {
+        return journeys(timetable, new GraphRouter(timetable, date, 0).latestDepartures(homeId, 0, until, 0));
+    }
+
+    private static Map<String, Journey> journeys(Timetable timetable, JourneySearch search) {
+        return timetable.stations().stream().map(Station::id).filter(search::reaches)
+                .collect(Collectors.toMap(id -> id, search::journey));
+    }
+
     private static Outcome outcome(Timetable timetable, LocalDate date, int minimumSeconds) {
         List<Participant> people = List.of(
-                new Participant("P", "M", "M", at("09:00:00"), at("12:00:00")),
-                new Participant("Q", "X", "X", at("09:50:00"), at("12:00:00")));
-        return new MeetingPlanner(timetable).findMeetings(date, people, minimumSeconds).outcome();
+                new Participant("P", "M", "M", at("09:00:00"), at("12:00:00"), 0),
+                new Participant("Q", "X", "X", at("09:50:00"), at("12:00:00"), 0));
+        return new MeetingPlanner(timetable).findMeetings(date, people, minimumSeconds, 0).outcome();
     }
 
     private static Service service(String id, Set<DayOfWeek> days, Set<LocalDate> added, Set<LocalDate> removed) {
