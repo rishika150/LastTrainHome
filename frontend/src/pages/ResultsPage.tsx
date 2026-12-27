@@ -29,6 +29,12 @@ export function ResultsPage() {
   useEffect(() => {
     document.title = 'Where to meet · Last Train Home';
   }, []);
+  const [, setSearch] = useSearchParams();
+  /** Shows the best station of the new result, and not one that was chosen from the old one. */
+  function calculateAgain() {
+    setSearch({}, { replace: true, preventScrollReset: true });
+    calculate();
+  }
 
   return (
     <div className="results-page">
@@ -37,19 +43,19 @@ export function ResultsPage() {
           <ArrowLeft aria-hidden /> The group
         </Link>
         {calculated && (
-          <button type="button" className="button" disabled={calculating} onClick={calculate}>
+          <button type="button" className="button" disabled={calculating} onClick={calculateAgain}>
             <RefreshCw aria-hidden className={calculating ? 'spinning' : undefined} /> {calculating ? 'Working it out…' : 'Work it out again'}
           </button>
         )}
       </div>
 
-      {calculationError !== null && <CalculationProblem error={calculationError} onRetry={calculate} />}
+      {calculationError !== null && <CalculationProblem error={calculationError} onRetry={calculateAgain} />}
       {outdated && !calculating && (
         <Notice
           kind="warning"
           title="This result is out of date"
           action={
-            <button type="button" className="button primary" onClick={calculate}>
+            <button type="button" className="button primary" onClick={calculateAgain}>
               Work it out again
             </button>
           }
@@ -177,6 +183,9 @@ function limitText(selected: Recommendation): string {
   const last = namesOf(selected, selected.startSetBy);
   const first = namesOf(selected, selected.endSetBy);
   const several = (ids: string[]) => ids.length > 1;
+  if (last === first) {
+    return `${last} ${several(selected.startSetBy) ? 'arrive' : 'arrives'} last, at ${clock(selected.start)}, and ${several(selected.endSetBy) ? 'have' : 'has'} to leave first, at ${clock(selected.end)}.`;
+  }
   return (
     `${last} ${several(selected.startSetBy) ? 'arrive' : 'arrives'} last, at ${clock(selected.start)}. ` +
     `${first} ${several(selected.endSetBy) ? 'have' : 'has'} to leave first, at ${clock(selected.end)}.`
@@ -302,8 +311,8 @@ function NoMeeting({ plan, group }: Calculated) {
     title = `You can meet, but not for ${minimum}`;
     text = (
       <>
-        The most you can have is <strong>{duration(closest.durationSeconds)}</strong> at {closest.station.name}. That is{' '}
-        <strong>{duration(shortfallSeconds)} too short</strong>.
+        The most you can have is <strong>{duration(closest.durationSeconds, true)}</strong> at {closest.station.name}. That is{' '}
+        <strong>{duration(shortfallSeconds, true)} too short</strong>.
       </>
     );
   } else {

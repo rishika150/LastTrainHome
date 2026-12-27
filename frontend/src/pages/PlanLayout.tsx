@@ -20,8 +20,12 @@ interface PlanContext {
   calculationError: unknown;
   calculate: () => void;
   refresh: () => Promise<void>;
-  /** Runs a change to the group and keeps its answer. If someone else was faster, the latest group is loaded. */
-  change: (action: (group: Group) => Promise<Group | undefined>) => Promise<void>;
+  /**
+   * Runs a change to the group and keeps its answer. If someone else was faster, the latest group is
+   * loaded. The change is then repeated if what it is about is still the same, and otherwise the
+   * person has to look at it again.
+   */
+  change: (action: (group: Group) => Promise<Group | undefined>, about?: (group: Group) => unknown) => Promise<void>;
 }
 
 const Context = createContext<PlanContext | null>(null);
@@ -65,7 +69,11 @@ function LoadedPlan({ groupId }: { groupId: string }) {
   );
 
   const load = useCallback(
-    (signal?: AbortSignal) => api.readGroup(groupId, signal).then(accept),
+    (signal?: AbortSignal) =>
+      api.readGroup(groupId, signal).then((loaded) => {
+        accept(loaded);
+        return loaded;
+      }),
     [groupId, accept],
   );
 
@@ -100,12 +108,22 @@ function LoadedPlan({ groupId }: { groupId: string }) {
   }, [load, fail]);
 
   const change = useCallback(
-    async (action: (group: Group) => Promise<Group | undefined>) => {
+    async (action: (group: Group) => Promise<Group | undefined>, about?: (group: Group) => unknown) => {
       if (!group) return;
-      try {
-        const changed = await action(group);
+      const attempt = async (current: Group) => {
+        const changed = await action(current);
         if (changed) accept(changed);
         else await load();
+      };
+      try {
+        try {
+          await attempt(group);
+        } catch (problem) {
+          if (!about || !(problem instanceof ApiError && problem.code === 'STALE_REVISION')) throw problem;
+          const latest = await load();
+          if (JSON.stringify(about(latest)) !== JSON.stringify(about(group))) throw problem;
+          await attempt(latest);
+        }
       } catch (problem) {
         if (isEnding(problem)) fail(problem);
         else if (problem instanceof ApiError && ['STALE_REVISION', 'GROUP_CLOSED', 'MEMBER_NOT_FOUND'].includes(problem.code)) {

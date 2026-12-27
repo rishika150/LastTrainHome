@@ -28,10 +28,10 @@ export function clockOn(moment: string, travelDate: string): string {
   return dateOf(moment) === travelDate ? clock(moment) : `${clock(moment)} (${formatShortDate(dateOf(moment))})`;
 }
 
-export const secondsBetween = (from: string, until: string) => (Date.parse(until) - Date.parse(from)) / 1000;
+const secondsBetween = (from: string, until: string) => (Date.parse(until) - Date.parse(from)) / 1000;
 
-/** "1 h 30 min", "45 min" or "2 h". Seconds are shown only when they matter. */
-export function duration(seconds: number): string {
+/** "1 h 30 min", "45 min" or "2 h". Seconds are left out from an hour on, unless the exact time matters. */
+export function duration(seconds: number, exact = false): string {
   const total = Math.abs(Math.round(seconds));
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
@@ -39,7 +39,7 @@ export function duration(seconds: number): string {
   const parts = [];
   if (hours) parts.push(`${hours} h`);
   if (minutes) parts.push(`${minutes} min`);
-  if (rest && !hours) parts.push(`${rest} s`);
+  if (rest && (exact || !hours)) parts.push(`${rest} s`);
   return parts.join(' ') || '0 min';
 }
 

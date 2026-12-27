@@ -12,7 +12,7 @@
 
 .selectors select {
   display: block;
-  min-width: 8rem;
+  min-width: 12rem;
   font-size: 1rem;
 }
 
@@ -57,6 +57,11 @@
 }
 
 @media (max-width: 40rem) {
+  /* Side by side also on a narrow phone. */
+  .selectors select {
+    min-width: 0;
+  }
+
   .journey-summary {
     display: grid;
     grid-template-columns: 1fr 1fr;

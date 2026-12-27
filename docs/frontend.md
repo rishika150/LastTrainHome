@@ -4,7 +4,7 @@ A React application in strict TypeScript, built with Vite. It shows what the bac
 
 ## Run it locally
 
-Start the database and the backend as [backend.md](backend.md) describes. Then, with Node.js 22 or later:
+Start the database and the backend for development, as [backend.md](backend.md) describes. Then, with Node.js 22 or later:
 
 ```bash
 cd frontend && npm ci && npm run dev
@@ -51,7 +51,7 @@ e2e/           Browser tests
 - A plan is kept together with the group it was calculated for. When the group's revision moves on, the result stays visible and is marked as out of date.
 - Answers can arrive late. An older revision of the group never replaces a newer one, and only the answer to the latest calculation is used.
 - The group is read again when someone returns to the tab, after every change, and with the Refresh button. There is no live connection.
-- When a change is refused because someone else was faster, the latest group is loaded and the form keeps what was entered.
+- When a change is refused because someone else was faster, the latest group is loaded. If a person's own details are still the same, their change is sent again. Otherwise the form keeps what was entered and asks them to check it.
 - Creating a plan takes two requests. If the second one fails, trying again continues with the group that was already made.
 
 ## Privacy

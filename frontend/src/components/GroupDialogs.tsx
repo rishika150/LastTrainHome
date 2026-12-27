@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api/client';
 import { messageFor } from '../api/messages';
-import type { Member, MemberDetails, Settings } from '../api/types';
+import type { Group, Member, MemberDetails, Settings } from '../api/types';
 import { usePlan } from '../pages/PlanLayout';
 import { deadlineMinute, startMinute, timeOf } from '../lib/time';
 import { Dialog } from './Dialog';
@@ -10,7 +10,10 @@ import { Notice } from './Notice';
 import { SettingsFields, settingsErrors } from './SettingsFields';
 import { useTimetable } from './Timetable';
 
-export const detailsOf = ({ name, originStationId, homeStationId, availableFrom, homeBy, homeByNextDay, maxChanges }: MemberDetails): MemberDetails => ({
+/** Someone else joining or changing their own times does not affect these. */
+const detailsIn = (memberId: string) => (group: Group) => group.members.find((member) => member.id === memberId);
+
+const detailsOf = ({ name, originStationId, homeStationId, availableFrom, homeBy, homeByNextDay, maxChanges }: MemberDetails): MemberDetails => ({
   name,
   originStationId,
   homeStationId,
@@ -38,7 +41,7 @@ export function EditMemberDialog({ member, proposed, note, onClose }: MemberDial
         submitLabel="Save changes"
         intro={note && <Notice kind="info">{note}</Notice>}
         onSubmit={async (details) => {
-          await change((current) => api.changeMember(current.id, member.id, current.revision, details));
+          await change((current) => api.changeMember(current.id, member.id, current.revision, details), detailsIn(member.id));
           onClose();
         }}
       />
@@ -79,8 +82,9 @@ export function RunningLateDialog({ member, onClose }: { member: Member; onClose
         onSubmit={(event) => {
           event.preventDefault();
           run(async () => {
-            await change((current) =>
-              api.changeMember(current.id, member.id, current.revision, { ...detailsOf(member), availableFrom: timeOf(minute) }),
+            await change(
+              (current) => api.changeMember(current.id, member.id, current.revision, { ...detailsOf(member), availableFrom: timeOf(minute) }),
+              detailsIn(member.id),
             );
             onClose();
           });

@@ -93,12 +93,24 @@ test('someone changes their times, and quickly says that they are late', async (
   await expect(page.getByText('Everyone is out between 18:20 and 22:30.')).toBeVisible();
 });
 
-test('an edit made at the same time as another is kept and can be saved again', async ({ page, browser }) => {
+test('someone can save their times although others have changed theirs meanwhile', async ({ page, browser }) => {
   const { id, pages } = await groupOf(page, browser, [ASHA, BILAL]);
   await page.goto(`/plans/${id}`);
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByLabel('Must be home by').fill('22:15');
   if (pages[0]) await changeQuietly(pages[0], id, { availableFrom: '19:05' });
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('home by 22:15')).toBeVisible();
+  await expect(page.getByText('from 19:05')).toBeVisible();
+});
+
+test('an edit of the same details in two places is kept, and has to be confirmed', async ({ page, browser }) => {
+  const { id } = await groupOf(page, browser, [ASHA, BILAL]);
+  await page.goto(`/plans/${id}`);
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByLabel('Must be home by').fill('22:15');
+  await changeQuietly(page, id, { availableFrom: '18:45' });
 
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('alert')).toContainText('Someone changed this plan while you were editing');
@@ -106,7 +118,6 @@ test('an edit made at the same time as another is kept and can be saved again', 
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('home by 22:15')).toBeVisible();
-  await expect(page.getByText('from 19:05')).toBeVisible();
 });
 
 test('members leave or are removed, and the host closes the plan', async ({ page, browser }) => {

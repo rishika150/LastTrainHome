@@ -35,6 +35,11 @@ describe('times', () => {
     expect(duration(seconds)).toBe(text);
   });
 
+  it('keeps the seconds of a long time when figures have to add up', () => {
+    expect(duration(13_650, true)).toBe('3 h 47 min 30 s');
+    expect(duration(13_650)).toBe('3 h 47 min');
+  });
+
   it('never labels so many hours that they would overlap', () => {
     expect(hourMarks(1080, 1380)).toEqual([1080, 1140, 1200, 1260, 1320, 1380]);
     for (let until = 90; until <= 48 * 60; until += 45) expect(hourMarks(0, until).length).toBeLessThanOrEqual(7);
