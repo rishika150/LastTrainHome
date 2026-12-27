@@ -21,7 +21,7 @@ public final class JourneySearch {
     private final String startId;
     private final int startTime;
     /** The event where each reachable station's journey ends or, searching backwards, begins. */
-    private final Map<String, Integer> eventByStation = new HashMap<>();
+    private final Map<String, Event> eventByStation = new HashMap<>();
     /** The neighbouring event on the best path, one step closer to the start of the search. */
     private final int[] previous;
 
@@ -35,7 +35,8 @@ public final class JourneySearch {
         // searching backwards, its first departure is its latest.
         for (int vertex : result.settled()) {
             if (forwards ? graph.canAlight(vertex) : graph.canBoard(vertex)) {
-                eventByStation.putIfAbsent(graph.stop(vertex).stationId(), vertex);
+                eventByStation.computeIfAbsent(
+                        graph.stop(vertex).stationId(), id -> new Event(vertex, result.boardings()[vertex]));
             }
         }
         eventByStation.remove(startId);
@@ -47,7 +48,12 @@ public final class JourneySearch {
 
     /** The earliest arrival at a reachable station or, searching backwards, the latest departure from it. */
     public int time(String stationId) {
-        return stationId.equals(startId) ? startTime : graph.times()[event(stationId)];
+        return stationId.equals(startId) ? startTime : graph.times()[event(stationId).vertex()];
+    }
+
+    /** How often the journey to or from a reachable station changes trains. */
+    public int changes(String stationId) {
+        return stationId.equals(startId) ? 0 : event(stationId).boardings() - 1;
     }
 
     /** The whole journey to a reachable station or, searching backwards, from it to home. */
@@ -55,7 +61,7 @@ public final class JourneySearch {
         if (stationId.equals(startId)) {
             return Journey.stayingPut(startId, startTime);
         }
-        List<Ride> rides = rides(path(event(stationId)));
+        List<Ride> rides = rides(path(event(stationId).vertex()));
         List<Change> changes = new ArrayList<>();
         for (int i = 1; i < rides.size(); i++) {
             changes.add(change(rides.get(i - 1).alighting(), rides.get(i).boarding()));
@@ -64,12 +70,12 @@ public final class JourneySearch {
                 rides.getFirst().boarding().departure(), rides.getLast().alighting().arrival(), rides, changes);
     }
 
-    private int event(String stationId) {
-        Integer vertex = eventByStation.get(stationId);
-        if (vertex == null) {
+    private Event event(String stationId) {
+        Event event = eventByStation.get(stationId);
+        if (event == null) {
             throw new IllegalArgumentException("No journey was found for station " + stationId);
         }
-        return vertex;
+        return event;
     }
 
     /** The events of a journey in the order they happen. */
@@ -103,5 +109,8 @@ public final class JourneySearch {
         Walk walk = graph.transfers().walk(arrival.platformId(), departure.platformId()).orElseThrow();
         int waiting = departure.departure() - arrival.arrival() - walk.seconds();
         return new Change(arrival.stationId(), walk.seconds(), waiting, walk.assumed());
+    }
+
+    private record Event(int vertex, int boardings) {
     }
 }

@@ -62,14 +62,15 @@ class MeetingPlannerTest {
 
     @Test
     void longerMeetingsComeFirstAndEqualOnesAreOrderedByStationId() {
-        Participant alone = person("Q", "X", "10:00:00", "12:00:00");
-        List<Meeting> meetings = plan(List.of(alone), 1,
+        List<Participant> together = List.of(person("Q", "X", "10:00:00", "12:00:00"), person("R", "X", "10:00:00", "12:00:00"));
+        List<Meeting> meetings = plan(together, 1,
                 trip("OUT", "X 10:00:00", "SHORT 10:10:00", "TIE-2 10:20:00", "TIE-1 10:20:00"),
                 trip("BACK-1", "SHORT 10:15:00", "X 10:30:00"),
                 trip("BACK-2", "TIE-2 11:00:00", "X 11:30:00"),
                 trip("BACK-3", "TIE-1 11:00:00", "X 11:30:00"));
 
-        assertEquals(List.of("X", "TIE-1", "TIE-2", "SHORT"),
+        // SHORT would come fourth, and only three are returned.
+        assertEquals(List.of("X", "TIE-1", "TIE-2"),
                 meetings.stream().map(meeting -> meeting.station().id()).toList());
     }
 
@@ -115,7 +116,7 @@ class MeetingPlannerTest {
     @Test
     void rejectsRequestsThatMakeNoSense() {
         assertThrows(IllegalArgumentException.class, () -> plan(List.of(), 1, Q_OUT));
-        assertThrows(IllegalArgumentException.class, () -> plan(List.of(p), 0, Q_OUT));
+        assertThrows(IllegalArgumentException.class, () -> plan(List.of(p, q), 0, Q_OUT));
         assertThrows(IllegalArgumentException.class, () -> person("P", "M", "10:00:00", "10:00:00"));
         assertThrows(IllegalArgumentException.class, () -> new Participant("P", "M", "M", 0, 1, 4));
         assertThrows(IllegalArgumentException.class, () -> new Participant("P", "M", "M", 0, 1, -1));

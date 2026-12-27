@@ -168,7 +168,7 @@ class ServiceDayTest {
                 tripOn("FRI", "OUT", "X 10:00:00", "M 10:20:00"), tripOn("FRI", "BACK", "M 11:20:00", "X 11:40:00"));
 
         assertEquals(Outcome.FOUND, outcome(timetable, FRIDAY, 60));
-        assertEquals(Outcome.NO_MEETING, outcome(timetable, FRIDAY, 7200));
+        assertEquals(Outcome.TOO_SHORT, outcome(timetable, FRIDAY, 7200));
         assertEquals(Outcome.NO_SERVICE, outcome(timetable, SATURDAY, 60));
         assertEquals(Outcome.DATE_NOT_COVERED, outcome(timetable, LocalDate.of(2026, 12, 31), 60));
         assertEquals(Outcome.DATE_NOT_COVERED, outcome(timetable, LocalDate.of(2028, 1, 1), 60));
@@ -208,7 +208,8 @@ class ServiceDayTest {
         LocalDate lastDate = LocalDate.of(2027, 12, 31);
         List<Participant> untilMorning = List.of(new Participant("P", "M", "M", at("20:00:00"), at("30:00:00"), 0),
                 new Participant("Q", "X", "X", at("20:00:00"), at("30:00:00"), 0));
-        List<Participant> untilMidnight = List.of(new Participant("P", "M", "M", at("20:00:00"), at("24:00:00"), 0));
+        List<Participant> untilMidnight = List.of(new Participant("P", "M", "M", at("20:00:00"), at("24:00:00"), 0),
+                new Participant("Q", "X", "X", at("20:00:00"), at("24:00:00"), 0));
         MeetingPlanner planner = new MeetingPlanner(snapshot(timetable));
 
         MeetingResult dayBefore = planner.findMeetings(lastDate.minusDays(1), untilMorning, 60, 0);
@@ -216,7 +217,7 @@ class ServiceDayTest {
         assertTrue(dayBefore.complete());
 
         MeetingResult last = planner.findMeetings(lastDate, untilMorning, 60, 0);
-        assertEquals(Outcome.NO_MEETING, last.outcome());
+        assertEquals(Outcome.UNREACHABLE, last.outcome());
         assertFalse(last.complete());
         assertTrue(planner.findMeetings(lastDate, untilMidnight, 60, 0).complete());
     }

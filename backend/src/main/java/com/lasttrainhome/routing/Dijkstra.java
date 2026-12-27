@@ -33,12 +33,8 @@ final class Dijkstra {
     /**
      * Searches from the sources, which may lie at different distances from the start time.
      * Events beyond the elapsed or boarding limit are not reached.
-     *
-     * @param preferFarSources whether paths that are otherwise equal should use the source farthest
-     *     from the start time. Backwards, that is the arrival home with the most time to spare.
      */
-    static Result search(Edges edges, int[] times, int[] sources, int startTime, int maxElapsed, int maxBoardings,
-            boolean preferFarSources) {
+    static Result search(Edges edges, int[] times, Query query) {
         int[] fewestBoardings = new int[times.length];
         Arrays.fill(fewestBoardings, UNREACHED);
         int[] bestMargin = new int[times.length];
@@ -48,11 +44,11 @@ final class Dijkstra {
         int settled = 0;
 
         PriorityQueue<Entry> queue = new PriorityQueue<>(BEST_FIRST);
-        for (int source : sources) {
-            int elapsed = Math.abs(times[source] - startTime);
-            if (elapsed <= maxElapsed) {
+        for (int source : query.sources()) {
+            int elapsed = Math.abs(times[source] - query.startTime());
+            if (elapsed <= query.maxElapsed()) {
                 fewestBoardings[source] = 0;
-                bestMargin[source] = preferFarSources ? elapsed : 0;
+                bestMargin[source] = query.preferFarSources() ? elapsed : 0;
                 queue.add(new Entry(elapsed, 0, bestMargin[source], source));
             }
         }
@@ -66,12 +62,15 @@ final class Dijkstra {
             order[settled++] = vertex;
 
             for (int edge = edges.start()[vertex]; edge < edges.start()[vertex + 1]; edge++) {
+                if (vertex == query.missedDeparture() && edges.boards()[edge]) {
+                    continue;
+                }
                 int neighbour = edges.neighbour()[edge];
                 int elapsed = entry.elapsed() + Math.abs(times[neighbour] - times[vertex]);
                 int boardings = entry.boardings() + (edges.boards()[edge] ? 1 : 0);
                 boolean better = boardings < fewestBoardings[neighbour]
                         || boardings == fewestBoardings[neighbour] && entry.margin() > bestMargin[neighbour];
-                if (elapsed <= maxElapsed && boardings <= maxBoardings && better) {
+                if (elapsed <= query.maxElapsed() && boardings <= query.maxBoardings() && better) {
                     fewestBoardings[neighbour] = boardings;
                     bestMargin[neighbour] = entry.margin();
                     previous[neighbour] = vertex;
@@ -79,11 +78,23 @@ final class Dijkstra {
                 }
             }
         }
-        return new Result(Arrays.copyOf(order, settled), previous);
+        return new Result(Arrays.copyOf(order, settled), previous, fewestBoardings);
     }
 
-    /** The events reached, nearest first, and the event before each one on its best path, or NONE. */
-    record Result(int[] settled, int[] previous) {
+    /**
+     * @param preferFarSources whether paths that are otherwise equal should use the source farthest
+     *     from the start time. Backwards, that is the arrival home with the most time to spare.
+     * @param missedDeparture a departure that cannot be boarded, or NONE
+     */
+    record Query(int[] sources, int startTime, int maxElapsed, int maxBoardings, boolean preferFarSources,
+            int missedDeparture) {
+    }
+
+    /**
+     * The events reached, nearest first. For every event it also gives the one before it on its best
+     * path, or NONE, and the number of trains boarded.
+     */
+    record Result(int[] settled, int[] previous, int[] boardings) {
     }
 
     private record Entry(int elapsed, int boardings, int margin, int vertex) {

@@ -1,8 +1,11 @@
 package com.lasttrainhome.routing;
 
+import com.lasttrainhome.routing.Dijkstra.Query;
 import com.lasttrainhome.transit.Station;
+import com.lasttrainhome.transit.StopTime;
 import com.lasttrainhome.transit.Timetable;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -44,8 +47,8 @@ public final class GraphRouter {
     /** Finds the earliest arrival at each station, then the fewest changes. */
     public JourneySearch earliestArrivals(String originId, int from, int until, int maxChanges) {
         requireValid(originId, from, until, maxChanges);
-        Dijkstra.Result result = Dijkstra.search(graph.outgoing(), graph.times(),
-                graph.firstWaits(originId, from), from, until - from, maxChanges + 1, false);
+        Dijkstra.Result result = Dijkstra.search(graph.outgoing(), graph.times(), new Query(
+                graph.firstWaits(originId, from), from, until - from, maxChanges + 1, false, Dijkstra.NONE));
         return new JourneySearch(graph, true, originId, from, result);
     }
 
@@ -55,9 +58,30 @@ public final class GraphRouter {
      */
     public JourneySearch latestDepartures(String homeId, int from, int until, int maxChanges) {
         requireValid(homeId, from, until, maxChanges);
-        Dijkstra.Result result = Dijkstra.search(graph.incoming(), graph.times(),
-                graph.arrivals(homeId, from, until), until, until - from, maxChanges + 1, true);
+        Dijkstra.Result result = Dijkstra.search(graph.incoming(), graph.times(), new Query(
+                graph.arrivals(homeId, from, until), until, until - from, maxChanges + 1, true, Dijkstra.NONE));
         return new JourneySearch(graph, false, homeId, until, result);
+    }
+
+    /**
+     * Finds the earliest way to finish a journey after missing one of its connecting trains, or empty
+     * when the deadline cannot be met.
+     *
+     * <p>The rides before the change went as planned, and count towards the limit on changes. Someone
+     * who has missed a train is still there when it leaves, so nothing earlier can be caught either.
+     *
+     * @param change the position of the change where the next train is missed, from 0
+     */
+    public Optional<Journey> afterMissing(Journey journey, int change, int until, int maxChanges) {
+        StopTime arrival = journey.rides().get(change).alighting();
+        Ride missed = journey.rides().get(change + 1);
+        int[] sources = graph.connections(arrival, missed.boarding().departure());
+        int boardingsLeft = maxChanges - change;
+        Dijkstra.Result result = Dijkstra.search(graph.outgoing(), graph.times(), new Query(sources,
+                arrival.arrival(), until - arrival.arrival(), boardingsLeft, false, graph.departure(missed)));
+        JourneySearch search = new JourneySearch(graph, true, arrival.stationId(), arrival.arrival(), result);
+        return search.reaches(journey.destinationId())
+                ? Optional.of(search.journey(journey.destinationId())) : Optional.empty();
     }
 
     private void requireValid(String stationId, int from, int until, int maxChanges) {

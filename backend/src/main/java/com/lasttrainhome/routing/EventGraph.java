@@ -58,11 +58,13 @@ final class EventGraph {
     private final Map<String, Set<String>> platformsByStation;
     private final int[] times;
     private final TransferRules transfers;
+    private final int bufferSeconds;
     private final Edges outgoing;
     private final Edges incoming;
 
     EventGraph(List<TrainRun> runs, TransferRules transfers, int bufferSeconds) {
         this.transfers = transfers;
+        this.bufferSeconds = bufferSeconds;
         List<Hop> inTravelOrder = new ArrayList<>();
         for (TrainRun run : runs) {
             for (int stop = 0; stop + 1 < run.stopTimes().size(); stop++) {
@@ -88,7 +90,7 @@ final class EventGraph {
             platformsByStation.computeIfAbsent(from.stationId(), id -> new TreeSet<>()).add(from.platformId());
         }
 
-        EdgeList edges = connect(bufferSeconds);
+        EdgeList edges = connect();
         outgoing = edges.groupBy(edges.from, edges.to, times.length);
         incoming = edges.groupBy(edges.to, edges.from, times.length);
     }
@@ -101,7 +103,8 @@ final class EventGraph {
         platformsByStation = other.platformsByStation;
         times = other.times;
         transfers = other.transfers;
-        EdgeList edges = connect(bufferSeconds);
+        this.bufferSeconds = bufferSeconds;
+        EdgeList edges = connect();
         outgoing = edges.groupBy(edges.from, edges.to, times.length);
         incoming = edges.groupBy(edges.to, edges.from, times.length);
     }
@@ -123,7 +126,7 @@ final class EventGraph {
         return next;
     }
 
-    private EdgeList connect(int bufferSeconds) {
+    private EdgeList connect() {
         EdgeList edges = new EdgeList(4 * hops.size());
         for (int hop = 0; hop < hops.size(); hop++) {
             StopTime from = hops.get(hop).from();
@@ -138,23 +141,43 @@ final class EventGraph {
                 edges.add(arriveVertex(hop), arriveVertex(nextHop[hop]), false);
             }
             if (hops.get(hop).to().canAlight()) {
-                addChanges(edges, hop, bufferSeconds);
+                for (int departure : connections(hops.get(hop).to(), 0)) {
+                    edges.add(arriveVertex(hop), departure, false);
+                }
             }
         }
         return edges;
     }
 
-    private void addChanges(EdgeList edges, int hop, int bufferSeconds) {
-        StopTime arrival = hops.get(hop).to();
+    /**
+     * The first departure from each platform that can be reached by changing trains after an arrival,
+     * and that does not leave before the given time.
+     */
+    int[] connections(StopTime arrival, int notBefore) {
+        List<Integer> departures = new ArrayList<>();
         for (String platformId : platformsByStation.getOrDefault(arrival.stationId(), Set.of())) {
             Optional<Walk> walk = transfers.walk(arrival.platformId(), platformId);
             if (walk.isPresent()) {
-                int departure = firstWait(platformId, arrival.arrival() + walk.get().seconds() + bufferSeconds);
+                int ready = arrival.arrival() + walk.get().seconds() + bufferSeconds;
+                int departure = firstWait(platformId, Math.max(ready, notBefore));
                 if (departure != NONE) {
-                    edges.add(arriveVertex(hop), departure, false);
+                    departures.add(departure);
                 }
             }
         }
+        return departures.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    /** The event of boarding a ride. */
+    int departure(Ride ride) {
+        StopTime boarding = ride.boarding();
+        int vertex = firstWait(boarding.platformId(), boarding.departure());
+        while (!hop(vertex).run().tripId().equals(ride.tripId())
+                || !hop(vertex).run().serviceDate().equals(ride.serviceDate())
+                || !hop(vertex).from().equals(boarding)) {
+            vertex++;
+        }
+        return vertex;
     }
 
     /** The first departure from each platform of a station at or after a time. */

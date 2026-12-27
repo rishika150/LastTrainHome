@@ -10,7 +10,10 @@ import com.lasttrainhome.planning.Meeting;
 import com.lasttrainhome.planning.MeetingPlanner;
 import com.lasttrainhome.planning.MeetingResult;
 import com.lasttrainhome.planning.MeetingResult.Outcome;
+import com.lasttrainhome.planning.Obstacle;
 import com.lasttrainhome.planning.Participant;
+import com.lasttrainhome.planning.Suggestion;
+import com.lasttrainhome.planning.Suggestion.Constraint;
 import com.lasttrainhome.routing.Ride;
 import com.lasttrainhome.transit.DatasetSettings;
 import com.lasttrainhome.transit.GtfsReader;
@@ -65,18 +68,36 @@ class ParkLakeAcceptanceTest {
             assertRanking(expected.get("ranking"), meetings);
             return;
         }
-        assertEquals(Outcome.NO_MEETING, result.outcome());
+        assertEquals(Outcome.TOO_SHORT, result.outcome());
         assertEquals(List.of(), meetings);
-        Meeting longest = planner.findMeetings(date, people, 1, TWO_MINUTES).meetings().getFirst();
-        assertEquals(expected.get("bestStation").asText(), longest.station().id());
-        assertEquals(expected.get("bestMinutes").asInt() * 60, longest.durationSeconds());
+        Obstacle obstacle = result.obstacle().orElseThrow();
+        assertEquals(expected.get("bestStation").asText(), obstacle.closest().orElseThrow().station().id());
+        assertEquals(expected.get("bestMinutes").asInt() * 60, obstacle.closest().orElseThrow().durationSeconds());
+        assertEquals(expected.get("shortfallMinutes").asInt() * 60, obstacle.shortfallSeconds().orElseThrow());
+        assertSuggestions(expected.get("relaxations"), obstacle.suggestions(), people);
 
-        // The engine does not search for helpful changes yet, so apply the listed ones and check the outcome.
-        for (JsonNode relaxation : expected.get("relaxations")) {
-            List<Meeting> relaxed = planner.findMeetings(date, relax(people, relaxation), minimumSeconds, TWO_MINUTES).meetings();
-            print(id + ", after the change", relaxed);
-            assertEquals(relaxation.get("station").asText(), relaxed.getFirst().station().id());
-            assertEquals(relaxation.get("minutes").asInt() * 60, relaxed.getFirst().durationSeconds());
+        // Each suggestion must work when the request is made again with it.
+        for (Suggestion suggestion : obstacle.suggestions()) {
+            Meeting meeting = planner.findMeetings(date, apply(people, suggestion), minimumSeconds, TWO_MINUTES)
+                    .meetings().getFirst();
+            print(id + ", after the change", List.of(meeting));
+            assertEquals(suggestion.station(), meeting.station());
+            assertEquals(suggestion.durationSeconds(), meeting.durationSeconds());
+        }
+    }
+
+    private static void assertSuggestions(JsonNode expected, List<Suggestion> actual, List<Participant> people) {
+        assertEquals(expected.size(), actual.size());
+        for (int i = 0; i < actual.size(); i++) {
+            Suggestion suggestion = actual.get(i);
+            JsonNode relaxation = expected.get(i);
+            boolean later = relaxation.get("change").asText().equals("homeBy");
+            assertEquals(relaxation.get("person").asText(), suggestion.participant());
+            assertEquals(later ? Constraint.HOME_LATER : Constraint.AVAILABLE_EARLIER, suggestion.constraint());
+            assertEquals(relaxation.get("byMinutes").asInt() * 60,
+                    Math.abs(suggestion.suggestedTime() - suggestion.originalTime()));
+            assertEquals(relaxation.get("station").asText(), suggestion.station().id());
+            assertEquals(relaxation.get("minutes").asInt() * 60, suggestion.durationSeconds());
         }
     }
 
@@ -89,26 +110,33 @@ class ParkLakeAcceptanceTest {
             assertEquals(option.get("start").asText(), ServiceTime.format(meeting.start()));
             assertEquals(option.get("end").asText(), ServiceTime.format(meeting.end()));
             assertEquals(option.get("minutes").asInt() * 60, meeting.durationSeconds());
+            assertEquals(texts(option.get("startSetBy")), meeting.startSetBy());
+            assertEquals(texts(option.get("endSetBy")), meeting.endSetBy());
             for (Itinerary itinerary : meeting.itineraries()) {
+                assertEquals(option.get("reservedMinutes").get(itinerary.participant().name()).asInt() * 60,
+                        itinerary.reservedSeconds());
                 List<String> trips = Stream.of(itinerary.outbound(), itinerary.homeward())
                         .flatMap(journey -> journey.rides().stream())
                         .map(Ride::tripId)
                         .toList();
-                List<String> expectedTrips = new ArrayList<>();
-                option.get("trips").get(itinerary.participant().name()).forEach(trip -> expectedTrips.add(trip.asText()));
-                assertEquals(expectedTrips, trips);
+                assertEquals(texts(option.get("trips").get(itinerary.participant().name())), trips);
             }
         }
     }
 
-    private static List<Participant> relax(List<Participant> people, JsonNode relaxation) {
-        int seconds = relaxation.get("byMinutes").asInt() * 60;
-        boolean laterDeadline = relaxation.get("change").asText().equals("homeBy");
+    private static List<String> texts(JsonNode array) {
+        List<String> texts = new ArrayList<>();
+        array.forEach(text -> texts.add(text.asText()));
+        return texts;
+    }
+
+    private static List<Participant> apply(List<Participant> people, Suggestion suggestion) {
+        boolean later = suggestion.constraint() == Constraint.HOME_LATER;
         return people.stream()
-                .map(p -> !p.name().equals(relaxation.get("person").asText()) ? p
+                .map(p -> !p.name().equals(suggestion.participant()) ? p
                         : new Participant(p.name(), p.originId(), p.homeId(),
-                                laterDeadline ? p.availableFrom() : p.availableFrom() - seconds,
-                                laterDeadline ? p.homeBy() + seconds : p.homeBy(), p.maxChanges()))
+                                later ? p.availableFrom() : suggestion.suggestedTime(),
+                                later ? suggestion.suggestedTime() : p.homeBy(), p.maxChanges()))
                 .toList();
     }
 

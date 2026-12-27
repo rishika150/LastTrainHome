@@ -95,10 +95,17 @@ class TimetableReplacementTest {
         assertVersion("V2", 90, plan(store.current(), people()));
     }
 
-    /** Every request is stopped after its first person's searches, and the timetable is replaced then. */
+    /**
+     * Stops every request partway through and replaces the timetable then. The request is stopped in
+     * turn at each point where it reads the second person, so replacements happen in every phase.
+     */
     @Test
     void runningRequestsFinishOnTheVersionTheyStartedWith() throws Exception {
-        for (int round = 0; round < 10; round++) {
+        PausingList counter = new PausingList(people(), 0, () -> null);
+        plan(first, counter);
+        assertTrue(counter.reads >= 3, "read only " + counter.reads + " times");
+
+        for (int pauseAt = 1; pauseAt <= counter.reads; pauseAt++) {
             TimetableSnapshot before = store.current();
             TimetableSnapshot after = before == first ? second : first;
             CyclicBarrier halfway = new CyclicBarrier(REQUESTS + 1);
@@ -106,11 +113,12 @@ class TimetableReplacementTest {
 
             List<Future<MeetingResult>> requests = new ArrayList<>();
             for (int i = 0; i < REQUESTS; i++) {
-                requests.add(threads.submit(() -> plan(store.current(), new PausingList(people(), () -> {
+                PausingList people = new PausingList(people(), pauseAt, () -> {
                     halfway.await();
                     replaced.await();
                     return null;
-                }))));
+                });
+                requests.add(threads.submit(() -> plan(store.current(), people)));
             }
             halfway.await();
             store.refresh(() -> after);
@@ -240,6 +248,9 @@ class TimetableReplacementTest {
                 }
             }
         }
+        if (root instanceof Optional<?> optional) {
+            return optional.isPresent() && contains(optional.get(), wanted);
+        }
         if (root instanceof Record) {
             return Stream.of(root.getClass().getRecordComponents()).anyMatch(component -> {
                 try {
@@ -253,24 +264,25 @@ class TimetableReplacementTest {
         return false;
     }
 
-    /** Runs an action the first time that the second element is read. */
+    /** Runs an action when the second element is read for a chosen time, counted from 1. */
     private static final class PausingList extends AbstractList<Participant> {
 
         private final List<Participant> people;
-        private Callable<Void> pause;
+        private final int pauseAt;
+        private final Callable<Void> pause;
+        private int reads;
 
-        PausingList(List<Participant> people, Callable<Void> pause) {
+        PausingList(List<Participant> people, int pauseAt, Callable<Void> pause) {
             this.people = people;
+            this.pauseAt = pauseAt;
             this.pause = pause;
         }
 
         @Override
         public Participant get(int index) {
-            if (index == 1 && pause != null) {
-                Callable<Void> action = pause;
-                pause = null;
+            if (index == 1 && ++reads == pauseAt) {
                 try {
-                    action.call();
+                    pause.call();
                 } catch (Exception problem) {
                     throw new IllegalStateException(problem);
                 }

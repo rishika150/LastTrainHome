@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** Stage 2 is complete. Stage 3 has not started.
+**Current state:** Stage 3 is complete. Stage 4 has not started.
 
 | Stage | Status |
 |---|---|
@@ -12,13 +12,33 @@
 | 2C-2 · Journey reconstruction and planner | Complete, 27 December 2026 |
 | 2D-1 · Import validation and dataset identity | Complete, 27 December 2026 |
 | 2D-2 · Snapshot publication and concurrency | Complete, 27 December 2026 |
-| 3 to 7 | Not started |
+| 3 · Group optimiser | Complete, 27 December 2026 |
+| 4 to 7 | Not started |
+
+## Stage 3 evidence
+
+The planner returns the best three stations, or explains why there are none and suggests small changes. It also checks what happens when a connection home is missed. [planning.md](planning.md) gives the rules.
+
+257 tests ran and passed. The acceptance test now checks every value in `fixtures/expected-results.json`, including reserved time, who sets the limits, the shortfall and the suggested change.
+
+600 seeded random groups are compared with a planner that tries every journey, station and change of window. There were no differences, so there are no failing seeds to keep.
+
+One-off checks, not kept in the project:
+
+- 1,200 groups on 300 random feeds matched a separate calculation from the feed files, covering ranking, reasons, shortfalls and suggestions.
+- The tests failed for fourteen deliberate faults. Two were missed at first, a suggestion that reached an uncovered date and a fallback that left before the missed train, so their tests were corrected.
+- On a synthetic network with 103,680 hops, a plan for two people took about 150 ms, and one for eight people with suggestions took about 1.1 s. This was an informal check, not a benchmark.
+
+Current limits:
+
+- A suggestion changes one time for one person. Two people changing together is not tried.
+- A missed connection assumes that everything else runs to the timetable.
 
 ## Stage 2D-2 evidence
 
 `TimetableStore` replaces the timetable in one step, and each request keeps the version it started with. [data-import.md](data-import.md) explains how.
 
-235 tests ran and passed. The concurrency tests use latches and barriers, so the operations overlap every time. In one of them, six requests are stopped halfway through planning while the timetable is replaced, ten times over.
+235 tests ran and passed at the end of the stage. The concurrency tests use latches and barriers, so the operations overlap every time. In one of them, six requests are stopped halfway through planning while the timetable is replaced, ten times over.
 
 One-off checks, not kept in the project:
 
@@ -66,7 +86,6 @@ One-off checks, not kept in the project:
 Current limits:
 
 - Walks between a station's entrance and its platforms are taken as zero.
-- Every qualifying station is returned and has its journeys built.
 
 ## Stage 2C-1 evidence
 
@@ -191,10 +210,10 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 
 ## Later tasks
 
-- **Stage 3:** return only the best three stations, and build journeys only for those. Ranking must still consider every station.
+- **Stage 6:** measure planning time properly, including suggestions for large groups.
 
 ## Next action
 
-Stage 3: the group optimiser. It adds the fairness tie-break, the best three stations, the reported shortfall, suggested changes and missed-connection checks.
+Stage 4: the backend. It adds a Spring Boot API, PostgreSQL, access controls, expiry, revisions and input validation around the planner.
 
 When results are displayed, the dataset label, assumed walks and incomplete coverage must be shown.
