@@ -9,6 +9,7 @@ import static org.mockito.Mockito.doThrow;
 import com.lasttrainhome.api.Browser.Reply;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -28,6 +29,8 @@ import org.springframework.test.context.TestPropertySource;
 
 /** Starts without a timetable, with production cookies, one allowed origin and room for a single plan. */
 @TestPropertySource(properties = {
+    "spring.datasource.hikari.maximum-pool-size=2", "spring.datasource.hikari.connection-timeout=500",
+    "spring.datasource.hikari.data-source-properties.options=-c lock_timeout=300ms",
     "groups.simultaneous-plans=1", "web.secure-cookies=true", "web.allowed-origins=https://trains.example"})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -91,6 +94,29 @@ class UnusualConditionsTest extends ApiTest {
         assertEquals("https://trains.example", browser().send("GET", "/api/dataset", null, Map.of("Origin", "https://trains.example"))
                 .response().headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
         assertEquals(403, browser().send("GET", "/api/dataset", null, Map.of("Origin", "https://other.example")).status());
+    }
+
+    @Test
+    void saysThatItIsUnavailableWhileTheDatabaseDoesNotAnswerAndThenRecovers() throws Exception {
+        useTimetable(EIGHT_TRIPS);
+        Reply created = post(browser(), "/api/groups", settings("2027-01-15", 75, 2));
+        String path = "/api/groups/" + created.body().get("group").get("id").asString();
+        String host = cookie(created);
+
+        try (Connection first = dataSource.getConnection(); Connection second = dataSource.getConnection()) {
+            Reply noConnection = post(browser(), "/api/groups", settings("2027-01-15", 75, 2));
+            assertEquals(503, noConnection.status());
+            assertEquals("DATABASE_UNAVAILABLE", noConnection.code());
+
+            second.close();
+            first.setAutoCommit(false);
+            first.createStatement().execute("select id from meeting_group for update");
+            Reply locked = send(browser(), path + "/invitation", null, host);
+            assertEquals(503, locked.status(), "nobody waits for a lock without end");
+            assertEquals("DATABASE_UNAVAILABLE", locked.code());
+            first.rollback();
+        }
+        assertEquals(200, send(browser(), path + "/invitation", null, host).status());
     }
 
     @Test

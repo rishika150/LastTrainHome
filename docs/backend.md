@@ -50,7 +50,7 @@ Times are minutes from midnight in Asia/Kolkata on the travel date, and moments 
 
 | Request | Who | Purpose |
 |---|---|---|
-| `GET /api/csrf` | Anyone | Sets the CSRF cookie |
+| `GET /api/csrf` | Anyone | Returns the CSRF token, and sets its cookie |
 | `GET /api/dataset`, `GET /api/stations` | Anyone | The timetable and its stations |
 | `POST /api/groups` | Anyone | Create a group and become its host |
 | `POST /api/groups/{id}/invitation/preview` | With the invitation | See the group's settings before joining |
@@ -71,7 +71,7 @@ Times are minutes from midnight in Asia/Kolkata on the travel date, and moments 
 2. The part after `#` never leaves the browser by itself. The page sends the secret in the body when joining, and it allows nothing else.
 3. Joining sets the member's own credential in a cookie.
 
-A credential has 256 random bits, and only its hash is stored. The cookie is `HttpOnly`, `Secure`, `SameSite=Strict` and limited to the group's own address. Every request that changes something also needs the CSRF token: copy the `XSRF-TOKEN` cookie into the `X-XSRF-TOKEN` header.
+A credential has 256 random bits, and only its hash is stored. The cookie is `HttpOnly`, `Secure`, `SameSite=Strict` and limited to the group's own address. Every request that changes something also needs the CSRF token: copy the `XSRF-TOKEN` cookie into the `X-XSRF-TOKEN` header. Only `GET /api/csrf` makes a token, so requests that a page sends at the same time cannot leave it with two different ones.
 
 There are no accounts. Someone who loses their cookie cannot get it back. A member can join again under another name, and the host can remove the old entry. A host who loses it cannot manage the group any more.
 
@@ -143,6 +143,8 @@ This setup has not been run on a public server.
 | `WEB_ALLOWED_ORIGINS` | Only if the frontend has another origin |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | Set to `native` behind a trusted proxy, or every visitor shares one rate limit |
 
+- A request waits up to 5 seconds for a database connection, 10 for a lock and 15 for a statement. After that the transaction is undone and the answer is 503 with `DATABASE_UNAVAILABLE`.
+- When it is stopped, the application finishes the requests that are running, for at most 20 seconds.
 - `/livez` and `/readyz` are public and say only `UP` or `DOWN`. The application starts without a timetable, but is not ready until one is imported.
 - Health details, metrics and the timetable refresh are on port 8091, which listens only on the machine itself. `router.cache.requests`, `router.cache.evictions` and `router.cache.size` show whether the cache is large enough. `curl -X POST localhost:8091/actuator/timetable` imports the configured file again.
 - Logs are JSON with a request ID. They contain address patterns, times, outcomes and dataset versions, but no names, credentials or group IDs.

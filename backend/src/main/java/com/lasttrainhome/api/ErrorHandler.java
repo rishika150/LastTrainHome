@@ -10,7 +10,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -20,6 +22,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -88,6 +91,15 @@ class ErrorHandler extends ResponseEntityExceptionHandler {
                 ? respond(HttpStatus.FORBIDDEN, "CSRF_TOKEN_INVALID",
                         "The CSRF token is missing or wrong. Get one from /api/csrf and send it as X-XSRF-TOKEN", new HttpHeaders())
                 : respond(HttpStatus.FORBIDDEN, "FORBIDDEN", "This is not allowed", new HttpHeaders());
+    }
+
+    /** The database cannot be reached, or something else keeps it busy for too long. Trying again can help. */
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class, TransientDataAccessException.class})
+    ResponseEntity<Object> handleDatabase(Exception problem) {
+        LOG.atError().addKeyValue("cause", NestedExceptionUtils.getMostSpecificCause(problem).getClass().getSimpleName())
+                .log("The database did not answer in time");
+        return respond(HttpStatus.SERVICE_UNAVAILABLE, "DATABASE_UNAVAILABLE",
+                "Plans cannot be read or saved right now. Try again in a minute", new HttpHeaders());
     }
 
     /** The checks before saving find these first, so this is only a last defence. */

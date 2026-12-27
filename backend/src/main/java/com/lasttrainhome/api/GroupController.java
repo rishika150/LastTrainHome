@@ -43,6 +43,14 @@ import org.springframework.web.bind.annotation.RestController;
         content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
 @ApiResponse(responseCode = "410", description = "The group has expired",
         content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+@ApiResponse(responseCode = "413", description = "The body is larger than 16 kB",
+        content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+@ApiResponse(responseCode = "428", description = "The change needs an If-Match header with the revision",
+        content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+@ApiResponse(responseCode = "429", description = "Too many requests. Retry-After says how many seconds to wait",
+        content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+@ApiResponse(responseCode = "503", description = "The planner is busy, or the timetable or the database is not available. Try again shortly",
+        content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
 class GroupController {
 
     private static final String REVISION = "The revision you last saw, in quotes, such as \"4\"";
