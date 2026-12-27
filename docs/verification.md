@@ -9,6 +9,7 @@ A wrong answer here can look convincing, so most of the effort went into compari
 | Ranking, reasons, shortfalls, suggestions and missed connections | Trying every journey, station and change of window, on 600 random networks |
 | Ranking and outcomes of groups of two to eight around midnight, over three service days | Trying every journey and station, on 700 random networks |
 | Journeys with up to three changes, platforms, walks and restrictions | A search that tries every journey, on 700 random networks |
+| Graphs that leave out later trains, up to the very second of the deadline | The whole graph and a search that tries every journey, on 400 random networks where half of the hops take no time |
 | Times to and from every station | A separate search for every station, on synthetic networks of 50 stations |
 | Every journey that these tests build | The timetable and transfer rules, by code that does not use the graph |
 | Plans with the cache | The same 250 plans without it, with times, dates and limits that often differ in one value |
@@ -19,7 +20,7 @@ Boundaries have tests of their own: boarding at the exact second and one second 
 
 The API tests run the whole application against PostgreSQL in Testcontainers. In the tests for simultaneous changes, one request holds the group's lock until the database reports that the others are waiting, so they overlap every time. Timetable replacement is tested in the same way with latches.
 
-The browser tests use the production build with the real backend. They cover the [walk-through](demo.md), permissions, conflicts, lost connections, ended plans, and all four screens at ten widths from 320 to 1920 pixels. axe looks for accessibility problems on each. All of them were run in Chromium, Firefox and Playwright's WebKit. In a pipeline, Chromium and Firefox run each time.
+The browser tests use the production build with the real backend. They cover the [walk-through](demo.md), permissions, edits of the same plan in two tabs, results that become outdated during a review, meetings after midnight, lost connections, ended plans, and all four screens at ten widths from 320 to 1920 pixels. axe looks for accessibility problems on each. All of them were run in Chromium, Firefox and Playwright's WebKit. In a pipeline, Chromium and Firefox run each time.
 
 ## Checks that were done once
 

@@ -130,7 +130,15 @@ The planner is compared with trying every possible journey on 1,300 random netwo
 
 ## Timetables
 
-It reads a GTFS archive with trains at exact times, service calendars and their exceptions, trips after midnight, platforms, and walking times or prohibited changes between them. Anything it cannot represent faithfully is refused with the file and row, for example trains given only by frequency, approximate times, or transfer rules for single trips. Walking times that are only assumed are marked in every journey, and a timetable that relies on them can only be a simulation.
+It reads a GTFS archive with trains at exact times, service calendars and their exceptions, trips after midnight, platforms, and walking times or prohibited changes between them. These would change journeys in ways it cannot show, so an archive that has them is refused with the reason:
+
+- `frequencies.txt`, and stop times that are blank or marked as approximate;
+- routes that are not metro, and time zones other than Asia/Kolkata;
+- stops that need an arrangement with the operator;
+- transfer rules between different stations or for single routes or trips, timed transfers, and in-seat transfers;
+- entrances and walkways inside `stops.txt`.
+
+Trips linked by `block_id` are accepted, but staying on such a train is counted as a change, and the page says so. Other files, such as fares, shapes and `pathways.txt`, and columns that it does not know are ignored. [data-import.md](docs/data-import.md) has the details. Walking times that are only assumed are marked in every journey, and a timetable that relies on them can only be a simulation.
 
 ## More
 
