@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 /** An immutable timetable. Sorting by ID keeps results independent of row order in the source file. */
-public record Timetable(List<Station> stations, List<Service> services, List<Trip> trips) {
+public record Timetable(List<Station> stations, List<Service> services, List<Trip> trips, TransferRules transfers) {
 
     public static final int SECONDS_PER_DAY = 24 * 60 * 60;
 
@@ -78,7 +78,7 @@ public record Timetable(List<Station> stations, List<Service> services, List<Tri
     private static List<StopTime> shiftedStops(Trip trip, int shift) {
         return trip.stopTimes().stream()
                 .filter(stop -> stop.departure() + shift >= 0)
-                .map(stop -> new StopTime(stop.stationId(), stop.arrival() + shift, stop.departure() + shift))
+                .map(stop -> stop.shiftedBy(shift))
                 .toList();
     }
 }

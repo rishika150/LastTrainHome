@@ -135,7 +135,7 @@ class GraphRouterTest {
         Timetable night = timetable(List.of(friday, saturday),
                 tripOn("FRI", "NIGHT", "X 24:50:00", "M 25:10:00"), tripOn("SAT", "DAWN", "M 01:15:00", "Z 01:30:00"));
         LocalDate travelDate = DATE.plusDays(1);
-        GraphRouter router = new GraphRouter(night, travelDate);
+        GraphRouter router = new GraphRouter(night, travelDate, 0);
 
         assertEquals(DATE, router.earliestArrivals("X", 0, at("02:00:00"), 1).get("M").train().orElseThrow().serviceDate());
         StationTime arrival = router.earliestArrivals("X", 0, at("02:00:00"), 1).get("Z");
@@ -151,7 +151,7 @@ class GraphRouterTest {
             trips.add(trip("IN-" + i, "X-" + i + " 10:00:00", "HUB 10:30:00"));
             trips.add(trip("OUT-" + i, "HUB 10:30:00", "Y-" + i + " 11:00:00"));
         }
-        EventGraph graph = new EventGraph(timetable(trips.toArray(Trip[]::new)).runsFor(DATE));
+        EventGraph graph = graph(timetable(trips.toArray(Trip[]::new)));
 
         assertEquals(800, graph.times().length);
         // 400 board, 200 change and 199 wait edges. Pairing every connection would need 40,000.
@@ -178,7 +178,7 @@ class GraphRouterTest {
             Timetable timetable = randomTimetable(random);
             List<String> ids = timetable.stations().stream().map(station -> station.id()).toList();
             GraphRouter router = router(timetable);
-            BruteForceRouter reference = new BruteForceRouter(timetable.runsFor(DATE));
+            BruteForceRouter reference = new BruteForceRouter(timetable.runsFor(DATE), (arrival, departure) -> 0);
             String station = ids.get(random.nextInt(ids.size()));
             int from = MORNING + 300 * random.nextInt(12);
             int until = from + 300 * random.nextInt(36);
@@ -259,7 +259,11 @@ class GraphRouterTest {
     }
 
     private static GraphRouter router(Timetable timetable) {
-        return new GraphRouter(timetable, DATE);
+        return new GraphRouter(timetable, DATE, 0);
+    }
+
+    private static EventGraph graph(Timetable timetable) {
+        return new EventGraph(timetable.runsFor(DATE), timetable.transfers(), 0);
     }
 
     private static void assertTime(String time, int boardings, String tripId, StationTime actual) {

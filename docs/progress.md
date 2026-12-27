@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** Stage 2B is complete. Stage 2C has not started.
+**Current state:** Stage 2C-1 is complete. Stage 2C-2 has not started.
 
 | Stage | Status |
 |---|---|
@@ -8,15 +8,35 @@
 | 1 · First working route | Complete, 27 December 2026 |
 | 2A · Calendars and service days | Complete, 27 December 2026 |
 | 2B · Time-expanded graph and Dijkstra | Complete, 27 December 2026 |
-| 2C · Transfers and journey reconstruction | Not started |
+| 2C-1 · Transfer rules and graph | Complete, 27 December 2026 |
+| 2C-2 · Journey reconstruction and planner | Not started |
 | 2D · Import validation and immutable snapshots | Not started |
 | 3 to 7 | Not started |
+
+## Stage 2C-1 evidence
+
+The reader accepts platforms, boarding restrictions and platform transfer rules, and the router obeys them. [routing.md](routing.md) explains how. The planner still uses direct trains.
+
+161 tests ran and passed. They include 400 random networks with platforms, uneven and prohibited walks, buffers and restrictions, compared with a search that tries every journey for limits of 0 to 3 changes.
+
+One-off checks, not kept in the project:
+
+- 8,000 searches on 1,000 random feeds matched a separate round-based algorithm that reads the feed files, including overnight trains. The forward and reverse searches agreed on every station pair.
+- Keeping every number of boardings as its own state gave the same fewest boardings for every event reached.
+- All 853,158 edges in graphs built for 500 of those feeds and five buffers were legal, no possible change was missing, and graphs that shared events across buffers matched newly built ones.
+- The tests failed for each of eleven deliberate faults, such as applying the buffer twice or joining two platforms' waiting lines.
+
+Current limits:
+
+- The router returns times and trains but not whole routes.
+- Walks between a station's entrance and its platforms are not modelled.
+- Assumed walking times are not measurements. They must be shown as assumed.
 
 ## Stage 2B evidence
 
 `GraphRouter` finds the earliest arrival at, and latest departure from, every station within a limit on changes. [routing.md](routing.md) describes the graph and why it keeps one number per event. The meeting planner still uses direct trains, because changes take no time in the graph yet.
 
-118 tests ran and passed. They include 300 random networks compared with a search that tries every journey, for limits of 0 to 3 changes in both directions.
+118 tests ran and passed at the end of the stage. They include 300 random networks compared with a search that tries every journey, for limits of 0 to 3 changes in both directions.
 
 One-off checks, not kept in the project:
 
@@ -24,8 +44,6 @@ One-off checks, not kept in the project:
 - On 400 larger networks with calendars and overnight trains, all 3,200 searches matched a separate round-based algorithm that reads the feed files directly. Keeping every number of boardings as its own state gave the same fewest boardings for every event.
 - The tests failed for each of eleven deliberate faults, such as counting a boarding when staying on a train.
 - A synthetic network with 207,360 vertices and 409,930 edges took about 35 ms to build and 23 ms to search on the machine below. This was an informal check of scale, not a benchmark.
-
-Current limits: changes take no time, and the router returns times and trains but not whole routes. Both come in Stage 2C.
 
 ## Stage 2A evidence
 
@@ -50,7 +68,7 @@ Current limits:
 - Planned meetings use one train each way. Changing trains reaches the planner in Stage 2C.
 - Near the edge of the timetable's dates, trains from an uncovered day are unknown. Those results are marked incomplete and may miss an option.
 - A date counts as covered when any one service covers it, even if another service in the feed has expired.
-- Feeds with frequencies, transfer rules, platforms or boarding restrictions are rejected. `feed_info.txt` dates are not compared with the calendar.
+- Feeds with frequencies are rejected. `feed_info.txt` dates are not compared with the calendar.
 - Stops are matched by ID only. Platforms listed as unrelated stops would be treated as different stations.
 - Stations are ranked by meeting length, then station ID. Reserved travel time, the reported shortfall and suggested changes come in Stage 3.
 
@@ -121,4 +139,4 @@ Other projects' containers already use ports 5432 and 8080. Choose different hos
 
 ## Next action
 
-Stage 2C: interchange times, change limits per person, boarding restrictions and route reconstruction, then connect the planner to the graph.
+Stage 2C-2: rebuild whole journeys, choosing the earliest arrival home when homeward options are otherwise equal, then connect the planner to the graph.

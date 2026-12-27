@@ -5,10 +5,15 @@ import com.lasttrainhome.transit.ServiceTime;
 import com.lasttrainhome.transit.Station;
 import com.lasttrainhome.transit.StopTime;
 import com.lasttrainhome.transit.Timetable;
+import com.lasttrainhome.transit.TransferRules;
+import com.lasttrainhome.transit.TransferRules.Walk;
 import com.lasttrainhome.transit.Trip;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -26,22 +31,49 @@ public final class TestTimetables {
     private TestTimetables() {
     }
 
-    /** Creates a timetable whose stations are exactly those the trips visit. */
+    /** Creates a timetable whose stations are exactly those the trips visit. Changes take no time. */
     public static Timetable timetable(Trip... trips) {
         return timetable(List.of(ONE_DAY), trips);
     }
 
     public static Timetable timetable(List<Service> services, Trip... trips) {
-        List<Station> stations = Arrays.stream(trips)
-                .flatMap(trip -> trip.stopTimes().stream())
+        Map<String, Map<String, Integer>> walks = new HashMap<>();
+        for (StopTime from : stops(trips)) {
+            for (StopTime to : stops(trips)) {
+                if (from.stationId().equals(to.stationId())) {
+                    walks.computeIfAbsent(from.platformId(), id -> new HashMap<>()).put(to.platformId(), 0);
+                }
+            }
+        }
+        return timetable(services, walks, trips);
+    }
+
+    /** Uses only the given walking times, in seconds by arrival platform and then departure platform. */
+    public static Timetable timetable(Map<String, Map<String, Integer>> walks, Trip... trips) {
+        return timetable(List.of(ONE_DAY), walks, trips);
+    }
+
+    public static Timetable timetable(
+            List<Service> services, Map<String, Map<String, Integer>> walks, Trip... trips) {
+        List<Station> stations = stops(trips).stream()
                 .map(StopTime::stationId)
                 .distinct()
                 .map(id -> new Station(id, id))
                 .toList();
-        return new Timetable(stations, services, List.of(trips));
+        Map<String, Map<String, Walk>> rules = new HashMap<>();
+        walks.forEach((from, byPlatform) -> byPlatform.forEach((to, seconds) ->
+                rules.computeIfAbsent(from, id -> new HashMap<>()).put(to, new Walk(seconds, false))));
+        return new Timetable(stations, services, List.of(trips), new TransferRules(rules));
     }
 
-    /** Each stop is written "STATION 18:05:00", or "STATION 18:05:00 18:06:00" when the train waits. */
+    private static List<StopTime> stops(Trip... trips) {
+        return Arrays.stream(trips).flatMap(trip -> trip.stopTimes().stream()).toList();
+    }
+
+    /**
+     * Each stop is written "STATION 18:05:00", or "STATION 18:05:00 18:06:00" when the train waits.
+     * "STATION/2" names a platform, and the words no-board or no-alight may follow the times.
+     */
     public static Trip trip(String id, String... stops) {
         return tripOn(ONE_DAY.id(), id, stops);
     }
@@ -51,7 +83,10 @@ public final class TestTimetables {
     }
 
     private static StopTime stop(String text) {
-        String[] parts = text.split(" ");
-        return new StopTime(parts[0], ServiceTime.parse(parts[1]), ServiceTime.parse(parts[parts.length - 1]));
+        List<String> parts = new ArrayList<>(List.of(text.split(" ")));
+        boolean canBoard = !parts.remove("no-board");
+        boolean canAlight = !parts.remove("no-alight");
+        return new StopTime(parts.getFirst().split("/")[0], parts.getFirst(),
+                ServiceTime.parse(parts.get(1)), ServiceTime.parse(parts.getLast()), canBoard, canAlight);
     }
 }

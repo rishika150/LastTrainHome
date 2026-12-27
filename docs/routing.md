@@ -10,12 +10,37 @@ A hop is one train travelling between two consecutive stops. It has two vertices
 |---|---|---|---|
 | Board | Wait | Arrive of the same hop | +1 |
 | Stay | Arrive | The same train's next arrive | 0 |
-| Change | Arrive | The first wait at that station at or after the arrival | 0 |
-| Wait | Wait | The next wait at that station | 0 |
+| Change | Arrive | The first wait that can be caught on a platform of that station | 0 |
+| Wait | Wait | The next wait on the same platform | 0 |
 
 An edge's weight is the time between its two events, so it is never negative. The number of changes is the number of boardings minus one.
 
-An arrival links to one departure, found by binary search. Later departures are reached through wait edges, so edges grow in line with hops and not with pairs of trains.
+Links are found by binary search, one for each platform that can be reached. Later departures are reached through wait edges, so edges grow in line with hops and platforms, not with pairs of trains.
+
+## Changing trains
+
+A change is possible when
+
+```text
+departure ≥ arrival + walking time + group buffer
+```
+
+The buffer is the same for the whole group and is added once for each change. Boarding the first train and staying on a train need neither.
+
+Walking times are decided for each ordered pair of platforms when the timetable is read, in this order:
+
+1. a published rule for the two platforms, which may also prohibit the change;
+2. a published rule for the whole station;
+3. a reviewed time for the station;
+4. an assumed time, three minutes by default, available only in simulations and marked as assumed.
+
+Without any of these the timetable is rejected. So are rules for particular routes or trips, timed transfers and transfers between stations.
+
+**Example.** Walking from platform 1 to platform 2 takes 3 minutes and the buffer is 2 minutes. A train arrives at platform 1 at 10:20. The 10:24 from platform 2 is missed and the 10:25 is caught.
+
+Where passengers may not board, the wait vertex stays but has no board edge. Where they may not get off, the arrive vertex stays for passengers remaining on the train, but has no change edges and does not count as reaching the station.
+
+Only change edges depend on the buffer, so a graph for another buffer reuses the sorted events.
 
 ## Why one number per event is enough
 
@@ -24,7 +49,7 @@ A search limited to a number of changes could keep a separate state for every ev
 **Forwards.** Suppose two paths reach the same event, one with fewer boardings.
 
 1. An event happens at one moment, so both paths arrive at the same time.
-2. Both have the same legal ways to continue. An arrive vertex belongs to one train at one stop. At a wait vertex, any change of train is already complete, so everyone there can take the same departures.
+2. Both have the same legal ways to continue. An arrive vertex belongs to one train at one stop. At a wait vertex, any walk is already complete, so everyone there can take the same departures.
 3. Any continuation allowed for the path with more boardings is therefore allowed for the other, and ends at the same time with fewer boardings.
 
 The path with more boardings can be dropped.
@@ -41,14 +66,14 @@ It depends on legal continuations being decided by the event alone. These rules 
 - a limit that builds up along the journey, such as total walking time;
 - a rule against boarding a particular train again.
 
-Interchange times that depend on the arrival and departure platforms keep it valid, provided each platform has its own waiting line and the walk is part of the change edge. The same is true of stops where boarding or getting off is not allowed.
+The reader rejects such transfer rules, and the other two are not part of the design.
 
-The reader rejects transfer rules, platforms and boarding restrictions at present, so none of these cases can reach the graph.
+Rules that depend on the arrival and departure platforms keep it valid. They are applied on the change edge, which leaves an arrive vertex that knows its train and platform. Merging by station instead would be wrong. Suppose one passenger reaches platform 1 at 10:00 and needs eight minutes to platform 2, while another reaches platform 2 at 10:02 and needs one. Only the second can board there at 10:05, although the first arrived at the station earlier.
 
 ## Avoiding false shortcuts
 
-There is no vertex for simply being at a station. Station results are read from the finished search and are never used as a starting point within it, so a path cannot pass through one to avoid an interchange.
+There is no vertex for simply being at a station. Station results are read from the finished search and are never used as a starting point within it, so a path cannot pass through one to avoid an interchange. Each platform has its own line of wait vertices and no edge joins two lines, so a prohibited change cannot be made by waiting or by way of a third platform.
 
 ## Current limit
 
-Changing trains takes no time in the graph. Until interchange times are added, the meeting planner continues to use direct trains only.
+The router returns times, not whole routes. Until it does, the meeting planner continues to use direct trains only. Walks between a station's entrance and its platforms are not modelled.

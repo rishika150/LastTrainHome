@@ -36,10 +36,12 @@ public final class DirectRouter {
             StopTime boarding = null;
             for (StopTime stop : run.stopTimes()) {
                 if (boarding != null) {
-                    Journey journey = Journey.direct(ride(run, boarding, stop));
-                    best.merge(stop.stationId(), journey,
-                            (current, candidate) -> candidate.arrival() < current.arrival() ? candidate : current);
-                } else if (stop.stationId().equals(originId) && stop.departure() >= availableFrom) {
+                    if (stop.canAlight()) {
+                        Journey journey = Journey.direct(ride(run, boarding, stop));
+                        best.merge(stop.stationId(), journey,
+                                (current, candidate) -> candidate.arrival() < current.arrival() ? candidate : current);
+                    }
+                } else if (stop.stationId().equals(originId) && stop.canBoard() && stop.departure() >= availableFrom) {
                     boarding = stop;
                 }
             }
@@ -58,10 +60,12 @@ public final class DirectRouter {
             // Reading the run from its last stop finds where to get off before where to board.
             for (StopTime stop : run.stopTimes().reversed()) {
                 if (alighting != null) {
-                    Journey journey = Journey.direct(ride(run, stop, alighting));
-                    best.merge(stop.stationId(), journey,
-                            (current, candidate) -> candidate.departure() > current.departure() ? candidate : current);
-                } else if (stop.stationId().equals(homeId) && stop.arrival() <= homeBy) {
+                    if (stop.canBoard()) {
+                        Journey journey = Journey.direct(ride(run, stop, alighting));
+                        best.merge(stop.stationId(), journey,
+                                (current, candidate) -> candidate.departure() > current.departure() ? candidate : current);
+                    }
+                } else if (stop.stationId().equals(homeId) && stop.canAlight() && stop.arrival() <= homeBy) {
                     alighting = stop;
                 }
             }

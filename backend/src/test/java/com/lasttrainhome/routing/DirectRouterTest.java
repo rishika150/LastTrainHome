@@ -127,6 +127,17 @@ class DirectRouterTest {
     }
 
     @Test
+    void respectsBoardingAndAlightingRestrictions() {
+        DirectRouter router = new DirectRouter(timetable(
+                trip("T", "A 10:00:00 no-board", "B 10:10:00", "C 10:20:00 no-alight", "D 10:30:00")), DATE);
+
+        assertEquals(Set.of("A"), router.earliestArrivals("A", 0).keySet());
+        assertEquals(Set.of("B", "D"), router.earliestArrivals("B", 0).keySet());
+        assertEquals(Set.of("B", "C", "D"), router.latestDepartures("D", at("11:00:00")).keySet());
+        assertEquals(Set.of("C"), router.latestDepartures("C", at("11:00:00")).keySet());
+    }
+
+    @Test
     void anUnknownStationIsAnErrorRatherThanUnreachable() {
         assertThrows(IllegalArgumentException.class, () -> line.earliestArrivals("NOWHERE", 0));
         assertThrows(IllegalArgumentException.class, () -> line.latestDepartures("NOWHERE", 0));

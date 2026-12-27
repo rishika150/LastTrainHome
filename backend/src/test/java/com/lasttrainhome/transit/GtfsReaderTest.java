@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class GtfsReaderTest {
@@ -26,8 +27,8 @@ class GtfsReaderTest {
 
         assertEquals(List.of(new Station("X", "Old Town, North"), new Station("Y", "Harbour")), timetable.stations());
         assertEquals(List.of(new Trip("T1", "DAILY", List.of(
-                new StopTime("X", 85_800, 85_860),
-                new StopTime("Y", 90_600, 90_600)))), timetable.trips());
+                new StopTime("X", "X", 85_800, 85_860, true, true),
+                new StopTime("Y", "Y", 90_600, 90_600, true, true)))), timetable.trips());
     }
 
     @Test
@@ -99,24 +100,54 @@ class GtfsReaderTest {
 
     @Test
     void rejectsFilesItWouldOtherwiseIgnore() {
-        feed.put("transfers.txt", "from_stop_id,to_stop_id,transfer_type\n");
-        feed.assertRejected("transfers.txt is not supported");
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"pickup_type", "drop_off_type"})
-    void rejectsStopsWithBoardingRestrictions(String column) {
-        feed.replace("stop_times.txt", "stop_sequence\n", "stop_sequence," + column + "\n");
-        feed.replace("stop_times.txt", ",X,3\n", ",X,3,1\n");
-        feed.assertRejected(column + " 1 is not supported");
+        feed.put("frequencies.txt", "trip_id,start_time,end_time,headway_secs\n");
+        feed.assertRejected("frequencies.txt is not supported");
     }
 
     @Test
-    void rejectsPlatformsAndParentStations() {
+    void readsBoardingRestrictions() throws IOException {
+        feed.replace("stop_times.txt", "stop_sequence\n", "stop_sequence,pickup_type,drop_off_type\n");
+        feed.replace("stop_times.txt", ",X,3\n", ",X,3,1,0\n");
+        feed.replace("stop_times.txt", ",Y,20\n", ",Y,20,0,1\n");
+        List<StopTime> stops = feed.read().trips().getFirst().stopTimes();
+
+        assertEquals(new StopTime("X", "X", 85_800, 85_860, false, true), stops.getFirst());
+        assertEquals(new StopTime("Y", "Y", 90_600, 90_600, true, false), stops.getLast());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"pickup_type, 2", "pickup_type, 3", "drop_off_type, 2", "drop_off_type, x"})
+    void rejectsStopsThatNeedArranging(String column, String type) {
+        feed.replace("stop_times.txt", "stop_sequence\n", "stop_sequence," + column + "\n");
+        feed.replace("stop_times.txt", ",X,3\n", ",X,3," + type + "\n");
+        feed.assertRejected(column + " " + type + " is not supported");
+    }
+
+    @Test
+    void readsPlatformsOfAStation() throws IOException {
+        feed.put("stops.txt", """
+                stop_id,stop_name,location_type,parent_station
+                X,Platform 1,0,HUB
+                Y,Harbour,,
+                HUB,Central,1,
+                """);
+        Timetable timetable = feed.read();
+
+        assertEquals(List.of(new Station("HUB", "Central"), new Station("Y", "Harbour")), timetable.stations());
+        assertEquals("HUB", timetable.trips().getFirst().stopTimes().getFirst().stationId());
+        assertEquals("X", timetable.trips().getFirst().stopTimes().getFirst().platformId());
+    }
+
+    @Test
+    void rejectsUnclearStationStructure() {
         feed.put("stops.txt", "stop_id,stop_name,parent_station\nX,Old Town,\nY,Harbour platform,X\n");
-        feed.assertRejected("parent_station X is not supported");
+        feed.assertRejected("Stop Y has parent_station X, which is not a station");
+        feed.put("stops.txt", "stop_id,stop_name,location_type,parent_station\nX,A,1,Y\nY,B,1,\n");
+        feed.assertRejected("Station X cannot have a parent_station");
+        feed.put("stops.txt", "stop_id,stop_name,location_type\nX,Old Town,0\nY,Entrance,2\n");
+        feed.assertRejected("location_type 2 is not supported");
         feed.put("stops.txt", "stop_id,stop_name,location_type\nX,Old Town,0\nY,Harbour,1\n");
-        feed.assertRejected("location_type 1 is not supported");
+        feed.assertRejected("Unknown trip or stop in stop_times.txt: T1, Y");
     }
 
     @Test

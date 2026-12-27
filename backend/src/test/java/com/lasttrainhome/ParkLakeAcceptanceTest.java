@@ -13,6 +13,7 @@ import com.lasttrainhome.planning.Participant;
 import com.lasttrainhome.routing.Ride;
 import com.lasttrainhome.transit.GtfsReader;
 import com.lasttrainhome.transit.ServiceTime;
+import com.lasttrainhome.transit.WalkingDefaults;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -113,7 +114,7 @@ class ParkLakeAcceptanceTest {
 
     private static MeetingPlanner planner(JsonNode scenario) throws IOException {
         Path zipFile = FIXTURES.resolve(scenario.get("timetable").asText() + ".zip");
-        return new MeetingPlanner(new GtfsReader().read(zipFile));
+        return new MeetingPlanner(new GtfsReader(WalkingDefaults.simulation()).read(zipFile));
     }
 
     private static JsonNode scenario(String id) throws IOException {

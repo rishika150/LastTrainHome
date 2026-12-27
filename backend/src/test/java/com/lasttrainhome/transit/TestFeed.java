@@ -57,17 +57,21 @@ final class TestFeed {
     }
 
     Timetable read() throws IOException {
+        return read(WalkingDefaults.simulation());
+    }
+
+    Timetable read(WalkingDefaults defaults) throws IOException {
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(zipFile))) {
             for (Map.Entry<String, String> file : files.entrySet()) {
                 zip.putNextEntry(new ZipEntry(file.getKey()));
                 zip.write(file.getValue().getBytes(StandardCharsets.UTF_8));
             }
         }
-        return new GtfsReader().read(zipFile);
+        return new GtfsReader(defaults).read(zipFile);
     }
 
     void assertRejected(String expectedMessage) {
-        String message = assertThrows(IllegalArgumentException.class, this::read).getMessage();
+        String message = assertThrows(IllegalArgumentException.class, () -> read()).getMessage();
         assertTrue(message.contains(expectedMessage), message);
     }
 }
